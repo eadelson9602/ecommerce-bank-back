@@ -44,6 +44,7 @@ function customers(created: Customer | 'EMAIL_ALREADY_REGISTERED'): CustomerRepo
     findByEmail: () => Promise.resolve(null),
     findById: () => Promise.resolve(null),
     create: () => Promise.resolve(created),
+    remove: () => Promise.resolve(),
   };
 }
 

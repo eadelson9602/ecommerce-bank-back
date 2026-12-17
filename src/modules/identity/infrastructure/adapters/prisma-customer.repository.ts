@@ -67,6 +67,11 @@ export class PrismaCustomerRepository
     }
   }
 
+  async remove(id: string): Promise<void> {
+    this.ready();
+    await this.client.orm.public.Customer.where({ id }).delete();
+  }
+
   async save(input: { tokenHash: string; customerId: string; expiresAt: Date }): Promise<void> {
     this.ready();
     await this.client.orm.public.CustomerSession.create(input);

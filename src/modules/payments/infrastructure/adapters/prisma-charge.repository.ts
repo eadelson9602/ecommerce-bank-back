@@ -104,6 +104,9 @@ export interface ChargeDatabase {
       CheckoutSession: {
         where(query: { customerId: string }): { all(): Promise<{ id: string }[]> };
       };
+      CheckoutLine: {
+        where(query: { sessionId: string }): { delete(): Promise<unknown> };
+      };
     };
   };
 }
@@ -242,8 +245,15 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
     await tx.orm.public.StockReservation.where({ id: String(reservation.id) }).update({
       status: status === 'APPROVED' ? 'CAPTURED' : 'RELEASED',
     });
-    if (status === 'APPROVED') await this.deliver(tx, payment, ordered);
+    if (status === 'APPROVED') {
+      await this.deliver(tx, payment, ordered);
+      await this.emptyCart(tx, String(payment.sessionId));
+    }
     await tx.orm.public.Payment.where({ id: String(payment.id) }).update({ status });
+  }
+
+  private emptyCart(tx: ChargeDatabase, sessionId: string): Promise<unknown> {
+    return tx.orm.public.CheckoutLine.where({ sessionId }).delete();
   }
 
   private async applyLine(

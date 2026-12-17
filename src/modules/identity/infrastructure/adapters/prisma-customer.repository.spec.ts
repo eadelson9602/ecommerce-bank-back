@@ -32,6 +32,8 @@ describe('PrismaCustomerRepository', () => {
     });
     await expect(repository.findCustomerId('viejo', new Date())).resolves.toBeNull();
     await repository.deleteByTokenHash('abc');
+    await repository.remove(created.id);
+    await expect(repository.findByEmail('ada@example.com')).resolves.toBeNull();
     await expect(repository.findById('no')).resolves.toBeNull();
   });
 
@@ -69,7 +71,13 @@ function memory(): IdentityDatabase {
                     query.email ? customer.email === query.email : customer.id === query.id,
                   ) ?? null,
                 ),
-              delete: () => Promise.resolve(undefined),
+              delete: () => {
+                const index = customers.findIndex((customer) =>
+                  query.id ? customer.id === query.id : customer.email === query.email,
+                );
+                if (index >= 0) customers.splice(index, 1);
+                return Promise.resolve(undefined);
+              },
             };
           },
         },

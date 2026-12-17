@@ -69,6 +69,7 @@ describe('PrismaChargeRepository', () => {
     expect(database.deliveries).toEqual([
       { id: expect.any(String), reference: 'ref-1', status: 'ASIGNADA' },
     ]);
+    expect(database.checkoutLines).toEqual([]);
     await expect(repository.settle('missing', 'DECLINED')).resolves.toBe('NOT_FOUND');
   });
 
@@ -122,6 +123,7 @@ function memoryDatabase(): ChargeDatabase & {
   reservations: { status: string }[];
   deliveries: { reference: string; status: string }[];
   checkoutSessions: { id: string; customerId: string }[];
+  checkoutLines: { sessionId: string; productId: string }[];
 } {
   const inventory = [
     { productId: 'b', onHand: 4, reserved: 0 },
@@ -141,6 +143,10 @@ function memoryDatabase(): ChargeDatabase & {
   const locks: string[] = [];
   const deliveries: { id: string; reference: string; status: string }[] = [];
   const checkoutSessions: { id: string; customerId: string }[] = [];
+  const checkoutLines: { sessionId: string; productId: string }[] = [
+    { sessionId: 'session-1', productId: 'a' },
+    { sessionId: 'session-1', productId: 'b' },
+  ];
   const sequence = { value: 0 };
   const database = {
     locks,
@@ -149,8 +155,9 @@ function memoryDatabase(): ChargeDatabase & {
     reservations,
     deliveries,
     checkoutSessions,
+    checkoutLines,
     transaction: <T>(work: (tx: ChargeDatabase) => Promise<T>) =>
-      rollback(work, database, { inventory, reservations, lines, payments }),
+      rollback(work, database, { inventory, reservations, lines, payments, checkoutLines }),
     orm: {
       public: {
         Inventory: inventoryTable(inventory, locks),
@@ -179,6 +186,18 @@ function memoryDatabase(): ChargeDatabase & {
               ),
           }),
         },
+        CheckoutLine: {
+          where: (query: { sessionId: string }) => ({
+            delete: () => {
+              for (let index = checkoutLines.length - 1; index >= 0; index -= 1) {
+                if (checkoutLines[index]?.sessionId === query.sessionId) {
+                  checkoutLines.splice(index, 1);
+                }
+              }
+              return Promise.resolve();
+            },
+          }),
+        },
       },
     },
   };
@@ -193,6 +212,7 @@ function rollback<T>(
     reservations: { id: string; sessionId: string; status: string }[];
     lines: { reservationId: string; productId: string; quantity: number }[];
     payments: { status: string }[];
+    checkoutLines: { sessionId: string; productId: string }[];
   },
 ): Promise<T> {
   const snapshot = JSON.stringify(state);
@@ -202,6 +222,7 @@ function rollback<T>(
     state.reservations.splice(0, state.reservations.length, ...restored.reservations);
     state.lines.splice(0, state.lines.length, ...restored.lines);
     state.payments.splice(0, state.payments.length, ...restored.payments);
+    state.checkoutLines.splice(0, state.checkoutLines.length, ...restored.checkoutLines);
     throw error;
   });
 }

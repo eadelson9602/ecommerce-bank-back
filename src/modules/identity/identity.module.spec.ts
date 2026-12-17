@@ -14,6 +14,7 @@ describe('IdentityModule', () => {
         findByEmail: () => Promise.resolve(null),
         findById: () => Promise.resolve(null),
         create: () => Promise.resolve('EMAIL_ALREADY_REGISTERED'),
+        remove: () => Promise.resolve(),
       })
       .compile();
 

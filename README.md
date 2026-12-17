@@ -1,6 +1,6 @@
 # Ecommerce Bank API
 
-API del checkout: catálogo, carrito, identidad, pago con tarjeta en sandbox y entregas. El frontend vive en el repo `ecommerce-bank`.
+API del checkout: catálogo, carrito, correo y dirección del comprador, pago con tarjeta en sandbox y entregas. El frontend vive en el repo `ecommerce-bank`. La compra no pide cuenta.
 
 El plan de features está en [`docs/plan-de-desarrollo.md`](docs/plan-de-desarrollo.md).
 
@@ -24,13 +24,13 @@ src/bootstrap-app.ts  CORS, prefijo, validación, filtro y Swagger
 
 Contextos cableados:
 
-| Contexto     | Puerto                          | Adaptador actual                         |
-| ------------ | ------------------------------- | ---------------------------------------- |
-| `catalog`    | `ProductRepositoryPort`         | Prisma                                   |
-| `checkout`   | `CheckoutSessionRepositoryPort` | Prisma                                   |
-| `identity`   | `CustomerRepositoryPort`        | Prisma, sesión con hash y bcrypt         |
-| `payments`   | `CardGatewayPort`               | cliente HTTP de la pasarela, por entorno |
-| `deliveries` | `DeliveryRepositoryPort`        | memoria; el cierre aprobado crea la fila |
+| Contexto     | Puerto                          | Adaptador actual                           |
+| ------------ | ------------------------------- | ------------------------------------------ |
+| `catalog`    | `ProductRepositoryPort`         | Prisma                                     |
+| `checkout`   | `CheckoutSessionRepositoryPort` | Prisma                                     |
+| `identity`   | `CustomerRepositoryPort`        | Prisma. La compra no abre sesión de cuenta |
+| `payments`   | `CardGatewayPort`               | cliente HTTP de la pasarela, por entorno   |
+| `deliveries` | `DeliveryRepositoryPort`        | memoria; el cierre aprobado crea la fila   |
 
 Los casos de uso de pago y de stock devuelven un `Result` (`ok` o `error`). El controlador traduce ese resultado a una respuesta HTTP. No construye el error a mano.
 
@@ -60,7 +60,10 @@ La base es PostgreSQL 18. El contrato vive en `src/prisma/contract.prisma`. Pris
 ```bash
 docker compose up -d postgres
 npm run db:migrate
+npm run db:seed:media
 ```
+
+`db:seed:media` genera WebP/AVIF desde `scripts/catalog-sources/` hacia `public/media` y actualiza el catálogo en la base. Si solo cambias datos sin regenerar fotos: `npm run db:seed`.
 
 Para levantar API y base juntas, la imagen aplica las migraciones y luego arranca:
 
@@ -97,14 +100,14 @@ El pre-commit regenera el grafo compuesto, corre Prettier y ESLint sobre lo que 
 
 El contrato está en `src/prisma/contract.prisma`. Los montos se guardan en centavos de COP.
 
-| Modelo                                     | Para qué sirve                                              |
-| ------------------------------------------ | ----------------------------------------------------------- |
-| `Product`, `Inventory`                     | Catálogo y stock (`onHand` menos `reserved`)                |
-| `Customer`, `CustomerSession`              | Cuenta y sesión. La clave va en bcrypt y el token, hasheado |
-| `CheckoutSession`, `CheckoutLine`          | Carrito, contacto y envío                                   |
-| `StockReservation`, `StockReservationLine` | Reserva de 15 minutos antes del cobro                       |
-| `Payment`                                  | Cobro. El token de seguimiento se guarda solo como hash     |
-| `Delivery`, `DeliveryLine`                 | Entrega `ASIGNADA` cuando el pago queda aprobado            |
+| Modelo                                     | Para qué sirve                                          |
+| ------------------------------------------ | ------------------------------------------------------- |
+| `Product`, `Inventory`                     | Catálogo y stock (`onHand` menos `reserved`)            |
+| `Customer`, `CustomerSession`              | Comprador por correo. La compra no inicia sesión        |
+| `CheckoutSession`, `CheckoutLine`          | Carrito, contacto y envío                               |
+| `StockReservation`, `StockReservationLine` | Reserva de 15 minutos antes del cobro                   |
+| `Payment`                                  | Cobro. El token de seguimiento se guarda solo como hash |
+| `Delivery`, `DeliveryLine`                 | Entrega `ASIGNADA` cuando el pago queda aprobado        |
 
 ## Tarifas
 
@@ -121,27 +124,27 @@ El urbano y el nacional salen en 0 si el subtotal de productos es de al menos 18
 
 ## Cobertura
 
-`npm run test:cov` exige más del 80 % y, en la práctica, falla por debajo de 81. Última corrida de esta rama, 116 pruebas:
+`npm run test:cov` exige más del 80 % y, en la práctica, falla por debajo de 81. Última corrida de esta rama, 114 pruebas:
 
 | Métrica    | Resultado |
 | ---------- | --------: |
-| Sentencias |   96,41 % |
-| Ramas      |   86,04 % |
-| Funciones  |   97,97 % |
-| Líneas     |   98,69 % |
+| Sentencias |   96,52 % |
+| Ramas      |   86,81 % |
+| Funciones  |   97,93 % |
+| Líneas     |   98,63 % |
 
 ## Documentación y despliegue
 
 Swagger local: [http://localhost:3001/api/docs](http://localhost:3001/api/docs). OpenAPI: [http://localhost:3001/api/docs-json](http://localhost:3001/api/docs-json).
 
-La tienda local es [http://localhost:3000](http://localhost:3000). Los dos repos están en disco y todavía no tienen remoto. No hay URL pública de la app ni de la API. El despliegue en AWS con HTTPS, imágenes en S3 y CloudFront, y un pago de sandbox que mueva stock, queda pendiente: faltan el remoto, las llaves de la pasarela y ese ambiente.
+La tienda local es [http://localhost:3000](http://localhost:3000). Los dos repos están en disco y todavía no tienen remoto. No hay URL pública de la app ni de la API. El despliegue con HTTPS queda pendiente: hace falta publicar los repos, y esta pasada no crea commits.
 
 Las llaves privadas de la pasarela solo viven en el entorno (`CARD_GATEWAY_BASE_URL`, `CARD_GATEWAY_PUBLIC_KEY`, `CARD_GATEWAY_PRIVATE_KEY`, `CARD_GATEWAY_INTEGRITY_SECRET`, `CARD_GATEWAY_EVENTS_SECRET`). El navegador solo recibe la llave pública.
 
 ## Consideraciones
 
 - El contrato de la base está en Prisma 8 (`src/prisma/contract.prisma`). Catálogo, checkout, identidad y pagos persisten en PostgreSQL. `GET /health` consulta la base cuando hay `DATABASE_URL` y el proceso no está en `NODE_ENV=test`. En las pruebas unitarias responde `database: not_configured`.
-- El contrato HTTP público, además de health, cubre catálogo, carrito, cuenta, cotización, cobro, webhook y seguimiento.
+- El contrato HTTP público, además de health, cubre catálogo, carrito, contacto, cotización, cobro, webhook y seguimiento. No hay rutas de registro ni de inicio de sesión.
 - Las llaves de la pasarela, la firma de integridad y el secreto de eventos viven solo en variables de entorno. No se commitean. `.env` ya está en `.gitignore`.
 - El número de tarjeta y el CVV no entran a esta API. El navegador tokeniza con la llave pública y el backend solo recibe el token de un solo uso.
 - Cada error sale con `statusCode`, `error`, `message`, `timestamp`, `path` y `requestId`. La respuesta también manda `X-Request-Id`.

@@ -117,17 +117,15 @@ El avance sobrevive a un refresh.
 
 **Listo cuando** un invitado arma un carrito de varios productos, refresca y lo encuentra igual.
 
-## F4. Identidad
+## F4. Comprador
 
-Tres formas de comprar, sin mezclar cuentas ajenas.
+La compra sigue con correo y dirección. No hay registro, inicio de sesión ni clave.
 
-- `POST /auth/register`, `POST /auth/login`, `POST /auth/logout` y `GET /auth/me`. Sesión de usuario en cookie `HttpOnly`.
-- Invitado: sigue con correo y dirección.
-- Registro en el checkout: crea la cuenta y liga la sesión.
-- Si el correo ya existe, el checkout pide login antes de continuar.
-- `GET /orders` queda creado para Mis compras, todavía vacío.
+- `PUT /checkout-sessions/current/contact` guarda el correo y la dirección en la sesión de checkout.
+- Un correo nuevo y uno ya guardado continúan igual. El checkout no pide una cuenta.
+- El seguimiento de un pago usa la cookie de checkout o el enlace con token. No depende de una sesión de usuario.
 
-**Listo cuando** un invitado puede seguir sin cuenta, un usuario nuevo se registra en el flujo y un correo ya registrado no continúa sin clave.
+**Listo cuando** cualquier correo con dirección válida llega al envío y al pago.
 
 ## F5. Entrega, tarjeta y resumen
 
@@ -164,22 +162,22 @@ El resultado queda cerrado aunque cierren el navegador.
 - `DECLINED`, `ERROR` o `VOIDED`: solo libera la reserva.
 - La transición es condicional, de `PENDING` al estado final, para que webhook y polling no descuenten dos veces.
 - Antes del desafío se muestra la referencia y el enlace de seguimiento. La cookie de checkout dura 7 días.
-- `GET /orders/:reference` exige el token opaco o la sesión dueña. Con cuenta, el pedido aparece en Mis compras.
+- `GET /orders/:reference` exige el token opaco o la cookie de checkout de esa compra.
 - Al volver, si sigue pendiente, la página reanuda el polling.
 
 **Listo cuando** se cierra el navegador durante el desafío y, al regresar por la cookie o por el enlace, se ve el estado final con el stock ya actualizado.
 
 ## F8. Cobertura OWASP
 
-Cubre el OWASP Top 10 en las superficies de este checkout. Cada regla sale con una prueba. La decisión de negocio se mantiene: si el correo ya existe, el checkout pide login.
+Cubre el OWASP Top 10 en las superficies de este checkout. Cada regla sale con una prueba. La compra no pide cuenta: el correo y la dirección viajan en la sesión de checkout.
 
 - A01 Control de acceso roto. `GET /orders/:reference` y la sesión de checkout solo responden al dueño, por la cookie de esa sesión o por el token de seguimiento. Otra cookie o el token de otro pedido responden 401 o 403, sin líneas, correo ni dirección.
-- A02 Fallos criptográficos. La contraseña se guarda con un hash lento, argon2id o bcrypt. El PAN, el CVV y el token de un solo uso no se escriben en la base ni en los logs. Las cookies de sesión y de checkout salen `HttpOnly`, `Secure` y `SameSite=Lax`.
+- A02 Fallos criptográficos. El PAN, el CVV y el token de un solo uso no se escriben en la base ni en los logs. La cookie de checkout sale `HttpOnly`, `Secure` y `SameSite=Lax`.
 - A03 Inyección. Todo cuerpo pasa por el ValidationPipe con lista blanca. Un campo de más responde 400 y no se persiste. Las consultas salen por Prisma, con parámetros.
 - A04 Diseño inseguro. Repetir el cobro con la misma `Idempotency-Key` no abre una segunda transacción. Sin stock, la respuesta es 409 y no hay llamada a la pasarela.
 - A05 Configuración de seguridad. El API envía `X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security` y `Content-Security-Policy` con `frame-ancestors 'self'`, porque el desafío 3DS va en un iframe `srcdoc` del mismo origen. CORS solo acepta los orígenes de la lista. En producción, un error no controlado responde «Error interno», sin stack.
 - A06 Componentes vulnerables. El CI de los dos repos corre `npm audit` y falla si el árbol de producción tiene una vulnerabilidad alta o crítica.
-- A07 Fallos de identificación y autenticación. Hay límite de peticiones en login, registro, cobro y seguimiento. `POST /auth/logout` invalida la cookie. La única llave que llega al navegador es la pública de la pasarela.
+- A07 Fallos de identificación y autenticación. Hay límite de peticiones en el cobro y en el seguimiento. La única llave que llega al navegador es la pública de la pasarela.
 - A08 Fallos de integridad. Un webhook con firma inválida no cambia el stock. El cliente de la pasarela solo llama a la URL base configurada en el entorno.
 - A09 Fallos de registro y monitoreo. Cada error responde con `X-Request-Id`. Una prueba de cobro con un token de prueba comprueba que ese token, un PAN y un CVV no aparecen en el log.
 - A10 SSRF. El reconciliador y el seguimiento no hacen fetch a una URL enviada por el cliente.

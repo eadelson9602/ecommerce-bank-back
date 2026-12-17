@@ -51,6 +51,7 @@ function customers(found: Customer | null): CustomerRepositoryPort {
     findByEmail: () => Promise.resolve(found),
     findById: () => Promise.resolve(found),
     create: () => Promise.resolve('EMAIL_ALREADY_REGISTERED'),
+    remove: () => Promise.resolve(),
   };
 }
 
