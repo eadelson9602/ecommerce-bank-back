@@ -36,7 +36,7 @@ Al agregar, renombrar o borrar un fragmento, `npm run knowledge:sync` regenera e
 5. Fusionar el pull request.
 6. Repetir desde el paso 1 para el feature siguiente.
 
-El feature siguiente no se abre encima de una rama que todavía no está en `main`. El orden es F1, F2, F3, F4, F5, F6, F7, F8 y F9.
+El feature siguiente no se abre encima de una rama que todavía no está en `main`. El orden es F1…F9, luego F10 (checkout invitado) y F11 (CI/CD Actions).
 
 | Feature | Rama                                 |
 | ------- | ------------------------------------ |
@@ -49,6 +49,8 @@ El feature siguiente no se abre encima de una rama que todavía no está en `mai
 | F7      | `feature/f7-cierre-pago`             |
 | F8      | `feature/f8-cobertura-owasp`         |
 | F9      | `feature/f9-calidad-deploy`          |
+| F10     | `feature/f10-checkout-invitado-*`    |
+| F11     | `feature/f11-ci-cd-actions`          |
 
 Cada commit sigue Conventional Commits: `tipo: descripción`. La descripción va en español, en minúscula y sin punto final. Tipos: `feat`, `fix`, `docs`, `test`, `refactor`, `chore`, `ci` y `build`. El mensaje no lleva coautor ni firma de herramienta. El hook `commit-msg` rechaza lo que no cumpla el formato y elimina la línea `Co-authored-by: Grok Build` si aparece. El hook `pre-commit` regenera el grafo compuesto si hay un fragmento nuevo, formatea lo que va al commit, exige que cada función tenga como máximo 100 líneas de código y corre las pruebas unitarias. Si una función pasa de 100 líneas, se parte en funciones más pequeñas antes de commitear.
 
@@ -193,6 +195,17 @@ Cierra la rúbrica.
 - SPA y API en AWS, servidas por HTTPS, de modo que los headers de F8 apliquen en el ambiente público. Imágenes del seed en S3 + CloudFront. El webhook apunta a la URL pública. Las llaves privadas solo en el entorno.
 
 **Listo cuando** el README tiene los enlaces del repo, de la documentación del API y de la app desplegada, y un pago de sandbox mueve el stock en ese ambiente.
+
+## F11. Preparación CI/CD (GitHub Actions)
+
+Deja los pipelines listos antes del deploy público.
+
+- Frontend: CI con lint, cobertura, audit y build; CD genera el artefacto estático `spa-public` (`nuxt generate`).
+- Backend: CI con lint, cobertura, e2e, build y build Docker; CD publica la imagen en GHCR.
+- Dependabot en ambos repos. Node fijado con `.nvmrc`.
+- Variables documentadas: `NUXT_PUBLIC_API_BASE` (front) y `DATABASE_URL` / `CARD_GATEWAY_*` / `CORS_ALLOWED_ORIGINS` (API en el host).
+
+**Listo cuando** al subir el repo a GitHub los workflows CI/CD aparecen en Actions y el CD produce artefacto o imagen sin pasos manuales de build local.
 
 ## Rúbrica
 
