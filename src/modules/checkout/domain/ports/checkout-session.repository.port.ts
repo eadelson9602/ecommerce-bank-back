@@ -3,6 +3,7 @@ import type {
   CheckoutLineError,
   CheckoutSession,
 } from '../models/checkout-session.model.js';
+import type { ShippingMethod } from '../quote.js';
 
 export interface CheckoutSessionRepositoryPort {
   create(): Promise<CheckoutSession>;
@@ -26,5 +27,14 @@ export interface CheckoutSessionRepositoryPort {
     sessionId: string,
     customerId: string,
     email: string,
+  ): Promise<CheckoutSession | 'CHECKOUT_NOT_FOUND'>;
+  saveDelivery(
+    sessionId: string,
+    delivery: {
+      addressLine: string;
+      city: string;
+      region: string;
+      shippingMethod: ShippingMethod;
+    },
   ): Promise<CheckoutSession | 'CHECKOUT_NOT_FOUND'>;
 }

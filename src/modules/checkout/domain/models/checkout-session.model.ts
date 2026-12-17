@@ -1,4 +1,5 @@
 import type { ProductImage } from '../../../catalog/domain/models/product.model.js';
+import type { ShippingMethod } from '../quote.js';
 
 export type CheckoutLine = {
   productId: string;
@@ -25,6 +26,7 @@ export type CheckoutSession = {
   city: string | null;
   region: string | null;
   customerId: string | null;
+  shippingMethod: ShippingMethod | null;
 };
 
 export type CheckoutLineError = 'CHECKOUT_NOT_FOUND' | 'PRODUCT_NOT_FOUND' | 'LINE_NOT_FOUND';

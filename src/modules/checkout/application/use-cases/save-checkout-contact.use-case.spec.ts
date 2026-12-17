@@ -13,6 +13,7 @@ const session = {
   city: 'Bogotá',
   region: 'Cundinamarca',
   customerId: null,
+  shippingMethod: null,
 } satisfies CheckoutSession;
 
 describe('SaveCheckoutContactUseCase', () => {
@@ -51,6 +52,7 @@ function sessions(found: CheckoutSession): CheckoutSessionRepositoryPort {
     removeLine: () => Promise.resolve(found),
     saveContact: () => Promise.resolve(found),
     linkCustomer: () => Promise.resolve(found),
+    saveDelivery: () => Promise.resolve(found),
   };
 }
 

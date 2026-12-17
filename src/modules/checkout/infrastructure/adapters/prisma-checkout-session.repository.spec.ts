@@ -83,6 +83,7 @@ function memory(): CheckoutDatabase {
       city: string | null;
       region: string | null;
       customerId: string | null;
+      shippingMethod: string | null;
     }
   >();
   const lines: { id: string; sessionId: string; productId: string; quantity: number }[] = [];
@@ -180,6 +181,7 @@ function emptyContact() {
     city: null,
     region: null,
     customerId: null,
+    shippingMethod: null,
   };
 }
 

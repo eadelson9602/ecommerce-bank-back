@@ -6,6 +6,7 @@ import type {
   CheckoutLineError,
   CheckoutSession,
 } from '../../domain/models/checkout-session.model.js';
+import type { ShippingMethod } from '../../domain/quote.js';
 import type { CheckoutSessionRepositoryPort } from '../../domain/ports/checkout-session.repository.port.js';
 import {
   emptyCheckoutSession,
@@ -123,6 +124,18 @@ export class PrismaCheckoutSessionRepository implements CheckoutSessionRepositor
     contact: CheckoutContact,
   ): Promise<CheckoutSession | 'CHECKOUT_NOT_FOUND'> {
     return this.patch(sessionId, contact);
+  }
+
+  saveDelivery(
+    sessionId: string,
+    delivery: {
+      addressLine: string;
+      city: string;
+      region: string;
+      shippingMethod: ShippingMethod;
+    },
+  ): Promise<CheckoutSession | 'CHECKOUT_NOT_FOUND'> {
+    return this.patch(sessionId, delivery);
   }
 
   async linkCustomer(
