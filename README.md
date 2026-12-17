@@ -151,7 +151,13 @@ Las llaves privadas de la pasarela solo viven en el entorno (`CARD_GATEWAY_BASE_
 - CORS permite `http://localhost:3000` y lo que se agregue en `CORS_ALLOWED_ORIGINS`. `credentials` está activo porque la sesión de checkout irá en una cookie `HttpOnly`.
 - El repositorio es de evaluación. `package.json` queda en `private` y `UNLICENSED`: no se publica en npm y el código no otorga una licencia de reutilización.
 - `.agents/`, `.claude/` y `.devin/` quedan fuera de git, igual que las skills locales dentro de `.cursor/`. La regla del grafo sí se versiona en `.cursor/rules/`.
-- GitHub Actions corre lint, cobertura, e2e y build en `.github/workflows/ci.yml`. SonarCloud, en `.github/workflows/sonarcloud.yml`, solo analiza si existen el secreto `SONAR_TOKEN` y la variable `SONAR_ORGANIZATION`. En SonarCloud, el quality gate debe fallar cuando la cobertura es menor a 80. El análisis espera ese gate (`sonar.qualitygate.wait=true`). `src/main.ts` no entra en la cobertura: solo arranca el proceso.
+- GitHub Actions:
+  - CI (`.github/workflows/ci.yml`): `npm audit`, ESLint, `test:cov`, e2e, `contract:emit`, build y verificación de la imagen Docker (sin push).
+  - CD (`.github/workflows/cd.yml`): publica la imagen en `ghcr.io/<org>/<repo>` con tags `latest` y SHA.
+  - SonarCloud (`.github/workflows/sonarcloud.yml`): solo si existen `SONAR_TOKEN` y `SONAR_ORGANIZATION`. Quality gate ≥ 80 % con `sonar.qualitygate.wait=true`.
+  - Dependabot (`.github/dependabot.yml`): npm, Actions y Docker.
+  - Node del CI/CD: `.nvmrc` (`22.23.4`).
+  - `src/main.ts` no entra en la cobertura: solo arranca el proceso.
 - Swagger queda en `/api/docs` y el documento OpenAPI en `/api/docs-json`. Las sesiones se documentan como cookies `customer_session` y `checkout_session`, ambas `HttpOnly`. El cobro documenta el header `Idempotency-Key`. El esquema de error es `ApiErrorResponseDto`.
 - El runner de pruebas es Jest. `npm run test:cov` exige más del 80 % en líneas, sentencias, funciones y ramas, y escribe `coverage/lcov.info` para SonarCloud.
 - NestJS Observe está cableado, pero no envía telemetría hasta definir `OBSERVE_APP_KEY` y `OBSERVE_APP_SECRET`. Para enlazarlo en local: `npx @nestjs/observe link`.

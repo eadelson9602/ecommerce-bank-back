@@ -2,8 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-api-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -12,6 +16,7 @@ jobs:
   verify:
     name: Lint, pruebas y build
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -19,7 +24,7 @@ jobs:
       - name: Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: npm
 
       - name: Dependencias
@@ -34,8 +39,41 @@ jobs:
       - name: Cobertura
         run: npm run test:cov
 
+      - name: Subir cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-api
+          path: coverage/lcov.info
+          if-no-files-found: ignore
+          retention-days: 14
+
       - name: Pruebas e2e
         run: npm run test:e2e
 
+      - name: Emitir contrato Prisma
+        run: npm run contract:emit
+
       - name: Build
         run: npm run build
+
+  image:
+    name: Imagen Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: verify
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir imagen
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: false
+          tags: ecommerce-bank-api:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
