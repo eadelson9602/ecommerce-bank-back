@@ -81,6 +81,27 @@ describe('PrismaChargeRepository', () => {
 
     await expect(repository.reserve(charge(['a']))).rejects.toThrow('db');
   });
+
+  it('lista por cliente y cierra aunque la reserva ya no esté', async () => {
+    process.env.DATABASE_URL =
+      previous ?? 'postgresql://ecommerce:ecommerce@localhost:5432/ecommerce';
+    const database = memoryDatabase();
+    database.inventory[1] = { productId: 'a', onHand: 2, reserved: 0 };
+    database.checkoutSessions.push({ id: 'session-1', customerId: 'ada' });
+    const repository = new PrismaChargeRepository(database);
+
+    await repository.reserve(charge(['a']));
+    await expect(repository.listPending()).resolves.toHaveLength(1);
+    await expect(repository.listForCustomer('ada')).resolves.toHaveLength(1);
+    await expect(repository.findTracked('ref-1')).resolves.toMatchObject({
+      sessionId: 'session-1',
+    });
+    await expect(repository.findTracked('missing')).resolves.toBeNull();
+    database.reservations.splice(0, database.reservations.length);
+    await expect(repository.settle('ref-1', 'DECLINED')).resolves.toMatchObject({
+      status: 'DECLINED',
+    });
+  });
 });
 
 function charge(productIds: string[]): ReserveCharge {
@@ -100,6 +121,7 @@ function memoryDatabase(): ChargeDatabase & {
   payments: { status: string; gatewayTransactionId: string | null }[];
   reservations: { status: string }[];
   deliveries: { reference: string; status: string }[];
+  checkoutSessions: { id: string; customerId: string }[];
 } {
   const inventory = [
     { productId: 'b', onHand: 4, reserved: 0 },
@@ -118,6 +140,7 @@ function memoryDatabase(): ChargeDatabase & {
   }[] = [];
   const locks: string[] = [];
   const deliveries: { id: string; reference: string; status: string }[] = [];
+  const checkoutSessions: { id: string; customerId: string }[] = [];
   const sequence = { value: 0 };
   const database = {
     locks,
@@ -125,6 +148,7 @@ function memoryDatabase(): ChargeDatabase & {
     payments,
     reservations,
     deliveries,
+    checkoutSessions,
     transaction: <T>(work: (tx: ChargeDatabase) => Promise<T>) =>
       rollback(work, database, { inventory, reservations, lines, payments }),
     orm: {
@@ -145,7 +169,16 @@ function memoryDatabase(): ChargeDatabase & {
           },
         },
         DeliveryLine: { create: () => Promise.resolve() },
-        CheckoutSession: { where: () => ({ all: () => Promise.resolve([]) }) },
+        CheckoutSession: {
+          where: (query: { customerId?: string }) => ({
+            all: () =>
+              Promise.resolve(
+                checkoutSessions.filter(
+                  (row) => !query.customerId || row.customerId === query.customerId,
+                ),
+              ),
+          }),
+        },
       },
     },
   };

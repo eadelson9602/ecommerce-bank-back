@@ -18,11 +18,13 @@ describe('cookies de sesión', () => {
     expect(readCookie(`a=1; ${CHECKOUT_COOKIE}=abc-123`, CHECKOUT_COOKIE)).toBe('abc-123');
     expect(readCookie(undefined, CHECKOUT_COOKIE)).toBeUndefined();
     expect(readCookie('otra=1', CHECKOUT_COOKIE)).toBeUndefined();
+    expect(readCookie(`${CHECKOUT_COOKIE}=`, CHECKOUT_COOKIE)).toBeUndefined();
   });
 
   it('marca la cookie como HttpOnly y, en producción, Secure', () => {
     process.env.NODE_ENV = 'test';
     expect(sessionCookie(CHECKOUT_COOKIE, 'abc')).toContain('HttpOnly');
+    expect(clearCookie(CHECKOUT_COOKIE)).not.toContain('Secure');
     expect(sessionCookie(CHECKOUT_COOKIE, 'abc')).toContain('SameSite=Lax');
     expect(sessionCookie(CHECKOUT_COOKIE, 'abc')).not.toContain('Secure');
 

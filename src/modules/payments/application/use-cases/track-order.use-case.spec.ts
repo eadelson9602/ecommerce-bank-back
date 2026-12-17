@@ -40,6 +40,17 @@ describe('TrackOrderUseCase', () => {
     await expect(useCase.list('customer-1')).resolves.toEqual([
       { reference: 'ref-1', status: 'APPROVED', amountInCents: 1000 },
     ]);
+    await expect(useCase.read({ reference: 'missing' })).resolves.toEqual({
+      ok: false,
+      error: 'NOT_FOUND',
+    });
+    await expect(
+      useCase.read({ reference: 'ref-1', sessionId: 'session-1' }),
+    ).resolves.toMatchObject({ ok: true });
+    await expect(useCase.read({ reference: 'ref-1', customerId: 'otro' })).resolves.toEqual({
+      ok: false,
+      error: 'FORBIDDEN',
+    });
   });
 });
 

@@ -24,13 +24,13 @@ src/bootstrap-app.ts  CORS, prefijo, validación, filtro y Swagger
 
 Contextos cableados:
 
-| Contexto     | Puerto                          | Adaptador actual                 |
-| ------------ | ------------------------------- | -------------------------------- |
-| `catalog`    | `ProductRepositoryPort`         | memoria, lista vacía             |
-| `checkout`   | `CheckoutSessionRepositoryPort` | memoria                          |
-| `identity`   | `CustomerRepositoryPort`        | memoria                          |
-| `payments`   | `CardGatewayPort`               | pasarela sandbox, aún sin llaves |
-| `deliveries` | `DeliveryRepositoryPort`        | memoria                          |
+| Contexto     | Puerto                          | Adaptador actual                         |
+| ------------ | ------------------------------- | ---------------------------------------- |
+| `catalog`    | `ProductRepositoryPort`         | Prisma                                   |
+| `checkout`   | `CheckoutSessionRepositoryPort` | Prisma                                   |
+| `identity`   | `CustomerRepositoryPort`        | Prisma, sesión con hash y bcrypt         |
+| `payments`   | `CardGatewayPort`               | cliente HTTP de la pasarela, por entorno |
+| `deliveries` | `DeliveryRepositoryPort`        | memoria; el cierre aprobado crea la fila |
 
 Los casos de uso de pago y de stock devuelven un `Result` (`ok` o `error`). El controlador traduce ese resultado a una respuesta HTTP. No construye el error a mano.
 
@@ -93,10 +93,55 @@ npm run start:prod  # después de build
 
 El pre-commit regenera el grafo compuesto, corre Prettier y ESLint sobre lo que esté en el stage y después las pruebas unitarias. El formato es el de la API de referencia: comillas simples, punto y coma, coma final, ancho 100 y fin de línea LF.
 
+## Modelo de datos
+
+El contrato está en `src/prisma/contract.prisma`. Los montos se guardan en centavos de COP.
+
+| Modelo                                     | Para qué sirve                                              |
+| ------------------------------------------ | ----------------------------------------------------------- |
+| `Product`, `Inventory`                     | Catálogo y stock (`onHand` menos `reserved`)                |
+| `Customer`, `CustomerSession`              | Cuenta y sesión. La clave va en bcrypt y el token, hasheado |
+| `CheckoutSession`, `CheckoutLine`          | Carrito, contacto y envío                                   |
+| `StockReservation`, `StockReservationLine` | Reserva de 15 minutos antes del cobro                       |
+| `Payment`                                  | Cobro. El token de seguimiento se guarda solo como hash     |
+| `Delivery`, `DeliveryLine`                 | Entrega `ASIGNADA` cuando el pago queda aprobado            |
+
+## Tarifas
+
+El backend recalcula el total. El cliente no envía el monto. Hay una sola cuota. Los precios del catálogo ya incluyen IVA.
+
+| Concepto                    | Centavos |  Pesos |
+| --------------------------- | -------: | -----: |
+| Tarifa base, siempre        |   290000 |  2.900 |
+| Envío urbano                |   990000 |  9.900 |
+| Envío nacional              |  1690000 | 16.900 |
+| Envío express, nunca gratis |  2490000 | 24.900 |
+
+El urbano y el nacional salen en 0 si el subtotal de productos es de al menos 18.000.000 centavos (180.000). Un café y envío urbano quedan en 3.130.000 centavos.
+
+## Cobertura
+
+`npm run test:cov` exige más del 80 % y, en la práctica, falla por debajo de 81. Última corrida de esta rama, 116 pruebas:
+
+| Métrica    | Resultado |
+| ---------- | --------: |
+| Sentencias |   96,41 % |
+| Ramas      |   86,04 % |
+| Funciones  |   97,97 % |
+| Líneas     |   98,69 % |
+
+## Documentación y despliegue
+
+Swagger local: [http://localhost:3001/api/docs](http://localhost:3001/api/docs). OpenAPI: [http://localhost:3001/api/docs-json](http://localhost:3001/api/docs-json).
+
+La tienda local es [http://localhost:3000](http://localhost:3000). Los dos repos están en disco y todavía no tienen remoto. No hay URL pública de la app ni de la API. El despliegue en AWS con HTTPS, imágenes en S3 y CloudFront, y un pago de sandbox que mueva stock, queda pendiente: faltan el remoto, las llaves de la pasarela y ese ambiente.
+
+Las llaves privadas de la pasarela solo viven en el entorno (`CARD_GATEWAY_BASE_URL`, `CARD_GATEWAY_PUBLIC_KEY`, `CARD_GATEWAY_PRIVATE_KEY`, `CARD_GATEWAY_INTEGRITY_SECRET`, `CARD_GATEWAY_EVENTS_SECRET`). El navegador solo recibe la llave pública.
+
 ## Consideraciones
 
-- El contrato de la base está en Prisma 8 (`src/prisma/contract.prisma`): productos, inventario, clientes, sesiones de checkout, reservas, pagos y entregas. Los repositorios de los casos de uso siguen en memoria; el siguiente paso es conectarlos a este esquema. `GET /health` consulta la base cuando hay `DATABASE_URL` y el proceso no está en `NODE_ENV=test`. En las pruebas unitarias responde `database: not_configured`.
-- Todavía no hay endpoints de negocio. El primer contrato HTTP público, además de health, es el catálogo.
+- El contrato de la base está en Prisma 8 (`src/prisma/contract.prisma`). Catálogo, checkout, identidad y pagos persisten en PostgreSQL. `GET /health` consulta la base cuando hay `DATABASE_URL` y el proceso no está en `NODE_ENV=test`. En las pruebas unitarias responde `database: not_configured`.
+- El contrato HTTP público, además de health, cubre catálogo, carrito, cuenta, cotización, cobro, webhook y seguimiento.
 - Las llaves de la pasarela, la firma de integridad y el secreto de eventos viven solo en variables de entorno. No se commitean. `.env` ya está en `.gitignore`.
 - El número de tarjeta y el CVV no entran a esta API. El navegador tokeniza con la llave pública y el backend solo recibe el token de un solo uso.
 - Cada error sale con `statusCode`, `error`, `message`, `timestamp`, `path` y `requestId`. La respuesta también manda `X-Request-Id`.
