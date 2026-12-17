@@ -35,6 +35,7 @@ model Product {
   priceInCents     Int
   imageSrc         String
   imageSrcSet      String
+  imageAvifSrcSet  String
   imageWidth       Int
   imageHeight      Int
   createdAt        temporal.CreatedAt

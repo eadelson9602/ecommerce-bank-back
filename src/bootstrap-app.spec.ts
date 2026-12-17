@@ -72,6 +72,9 @@ describe('bootstrap', () => {
     setupApp(app);
 
     expect(app.enableShutdownHooks).toHaveBeenCalledTimes(1);
+    expect(app.useStaticAssets).toHaveBeenCalledWith(expect.stringContaining('public/media'), {
+      prefix: '/media',
+    });
     expect(app.setGlobalPrefix).toHaveBeenCalledWith('api', {
       exclude: ['health', 'health/live'],
     });
@@ -111,6 +114,7 @@ function createApp(): NestExpressApplication {
   return {
     enableShutdownHooks: jest.fn(),
     use: jest.fn(),
+    useStaticAssets: jest.fn(),
     enableCors: jest.fn(),
     setGlobalPrefix: jest.fn(),
     useGlobalPipes: jest.fn(),

@@ -28,6 +28,7 @@
     "test:e2e": "node --experimental-vm-modules node_modules/jest/bin/jest.js --config ./jest.e2e.config.mjs",
     "contract:emit": "prisma contract emit",
     "db:migrate": "prisma db migrate",
+    "db:seed": "node --experimental-strip-types --import ./scripts/register-ts-resolver.mjs ./scripts/seed-catalog.ts",
     "knowledge:sync": "node --experimental-strip-types --import ./scripts/register-ts-resolver.mjs ./scripts/sync-knowledge-graph.mjs"
   },
   "lint-staged": {

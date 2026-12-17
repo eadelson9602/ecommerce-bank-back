@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'bdbaffd6a5ef1c11101c1894abc486b5748c861ccd1bf286dc58953cb350c293'>;
+  StorageHashBase<'39d799588076ddc0c79ba63a9435562fa2c7541050823bcab5fe39b7f8778861'>;
 export type ExecutionHash =
   ExecutionHashBase<'7ebd09c56c7bff3688e8087b23305d758db3817cb9abc5b3a7146c9c4cda1f94'>;
 export type ProfileHash =
@@ -433,6 +433,7 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['Product']['createdAt'];
     description: FieldOutputTypes['public']['Product']['description'];
     id: FieldOutputTypes['public']['Product']['id'];
+    imageAvifSrcSet: FieldOutputTypes['public']['Product']['imageAvifSrcSet'];
     imageHeight: FieldOutputTypes['public']['Product']['imageHeight'];
     imageSrc: FieldOutputTypes['public']['Product']['imageSrc'];
     imageSrcSet: FieldOutputTypes['public']['Product']['imageSrcSet'];
@@ -980,6 +981,12 @@ type ContractBase = Omit<
                 readonly id: {
                   readonly dataType: 'pg/uuid';
                   readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly imageAvifSrcSet: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
                   readonly nullable: false;
                   readonly many: false;
                 };
@@ -1710,6 +1717,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
+              readonly imageAvifSrcSet: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly imageHeight: {
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
@@ -1797,6 +1808,7 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'createdAt' };
                 readonly description: { readonly column: 'description' };
                 readonly id: { readonly column: 'id' };
+                readonly imageAvifSrcSet: { readonly column: 'imageAvifSrcSet' };
                 readonly imageHeight: { readonly column: 'imageHeight' };
                 readonly imageSrc: { readonly column: 'imageSrc' };
                 readonly imageSrcSet: { readonly column: 'imageSrcSet' };
