@@ -1,0 +1,109 @@
+# Ecommerce Bank API
+
+API del checkout: catálogo, carrito, identidad, pago con tarjeta en sandbox y entregas. El frontend vive en el repo `ecommerce-bank`.
+
+El plan de features está en [`docs/plan-de-desarrollo.md`](docs/plan-de-desarrollo.md).
+
+## Arquitectura
+
+El backend sigue una arquitectura hexagonal por contexto. El dominio no conoce Nest, HTTP ni la base de datos. El caso de uso depende de un puerto y el módulo lo conecta con un adaptador.
+
+```text
+src/modules/<contexto>/
+  domain/             modelos, errores y puertos
+  application/        casos de uso
+  infrastructure/     adaptadores (persistencia, pasarela)
+  presentation/http/  controladores, cuando el feature los agregue
+src/common/           Result y el sobre de errores HTTP
+src/knowledge/        fragmentos `*.graph.ts` y el grafo compuesto generado
+src/infrastructure/health
+src/prisma/           contrato Prisma 8, cliente y artefactos emitidos
+src/modules/app       módulo raíz
+src/bootstrap-app.ts  CORS, prefijo, validación, filtro y Swagger
+```
+
+Contextos cableados:
+
+| Contexto     | Puerto                          | Adaptador actual                 |
+| ------------ | ------------------------------- | -------------------------------- |
+| `catalog`    | `ProductRepositoryPort`         | memoria, lista vacía             |
+| `checkout`   | `CheckoutSessionRepositoryPort` | memoria                          |
+| `identity`   | `CustomerRepositoryPort`        | memoria                          |
+| `payments`   | `CardGatewayPort`               | pasarela sandbox, aún sin llaves |
+| `deliveries` | `DeliveryRepositoryPort`        | memoria                          |
+
+Los casos de uso de pago y de stock devuelven un `Result` (`ok` o `error`). El controlador traduce ese resultado a una respuesta HTTP. No construye el error a mano.
+
+```mermaid
+flowchart LR
+  http[presentation/http] --> useCase[application]
+  useCase --> port[domain/port]
+  adapter[infrastructure] --> port
+```
+
+El prefijo de la API es `/api`. Health queda fuera de ese prefijo para poder usarlo como sonda.
+
+## Cómo iniciar
+
+Requisito: Node.js `>=22.23.4`. El proyecto es ESM.
+
+```bash
+cp .env.example .env
+npm install
+npm run start:dev
+```
+
+El proceso escucha en `0.0.0.0` y en el puerto de `PORT`. El ejemplo usa `3001` para no chocar con el frontend, que usa `3000`.
+
+La base es PostgreSQL 18. El contrato vive en `src/prisma/contract.prisma`. Prisma emite `contract.json` y `contract.d.ts`; esos archivos no se editan a mano. La migración inicial está en `migrations/`.
+
+```bash
+docker compose up -d postgres
+npm run db:migrate
+```
+
+Para levantar API y base juntas, la imagen aplica las migraciones y luego arranca:
+
+```bash
+docker compose up --build
+```
+
+Dentro del contenedor la API usa `postgresql://ecommerce:ecommerce@postgres:5432/ecommerce`. En local, `.env.example` apunta a `localhost:5432`.
+
+| Recurso   | URL local                           |
+| --------- | ----------------------------------- |
+| Liveness  | http://localhost:3001/health/live   |
+| Readiness | http://localhost:3001/health        |
+| Swagger   | http://localhost:3001/api/docs      |
+| OpenAPI   | http://localhost:3001/api/docs-json |
+
+Otros comandos:
+
+```bash
+npm run knowledge:sync # regenera el grafo compuesto
+npm test            # unitarias
+npm run test:e2e    # health de punta a punta
+npm run test:cov    # cobertura. Falla si alguna métrica no supera el 80 %
+npm run lint        # ESLint con arreglo
+npm run lint:ci     # ESLint sin avisos
+npm run format      # Prettier
+npm run build
+npm run start:prod  # después de build
+```
+
+El pre-commit regenera el grafo compuesto, corre Prettier y ESLint sobre lo que esté en el stage y después las pruebas unitarias. El formato es el de la API de referencia: comillas simples, punto y coma, coma final, ancho 100 y fin de línea LF.
+
+## Consideraciones
+
+- El contrato de la base está en Prisma 8 (`src/prisma/contract.prisma`): productos, inventario, clientes, sesiones de checkout, reservas, pagos y entregas. Los repositorios de los casos de uso siguen en memoria; el siguiente paso es conectarlos a este esquema. `GET /health` consulta la base cuando hay `DATABASE_URL` y el proceso no está en `NODE_ENV=test`. En las pruebas unitarias responde `database: not_configured`.
+- Todavía no hay endpoints de negocio. El primer contrato HTTP público, además de health, es el catálogo.
+- Las llaves de la pasarela, la firma de integridad y el secreto de eventos viven solo en variables de entorno. No se commitean. `.env` ya está en `.gitignore`.
+- El número de tarjeta y el CVV no entran a esta API. El navegador tokeniza con la llave pública y el backend solo recibe el token de un solo uso.
+- Cada error sale con `statusCode`, `error`, `message`, `timestamp`, `path` y `requestId`. La respuesta también manda `X-Request-Id`.
+- CORS permite `http://localhost:3000` y lo que se agregue en `CORS_ALLOWED_ORIGINS`. `credentials` está activo porque la sesión de checkout irá en una cookie `HttpOnly`.
+- El repositorio es de evaluación. `package.json` queda en `private` y `UNLICENSED`: no se publica en npm y el código no otorga una licencia de reutilización.
+- `.agents/`, `.claude/` y `.devin/` quedan fuera de git, igual que las skills locales dentro de `.cursor/`. La regla del grafo sí se versiona en `.cursor/rules/`.
+- GitHub Actions corre lint, cobertura, e2e y build en `.github/workflows/ci.yml`. SonarCloud, en `.github/workflows/sonarcloud.yml`, solo analiza si existen el secreto `SONAR_TOKEN` y la variable `SONAR_ORGANIZATION`. En SonarCloud, el quality gate debe fallar cuando la cobertura es menor a 80. El análisis espera ese gate (`sonar.qualitygate.wait=true`). `src/main.ts` no entra en la cobertura: solo arranca el proceso.
+- Swagger queda en `/api/docs` y el documento OpenAPI en `/api/docs-json`. Las sesiones se documentan como cookies `customer_session` y `checkout_session`, ambas `HttpOnly`. El cobro documenta el header `Idempotency-Key`. El esquema de error es `ApiErrorResponseDto`.
+- El runner de pruebas de hoy es Vitest. `npm run test:cov` exige más del 80 % en líneas, sentencias, funciones y ramas, y escribe `coverage/lcov.info` para SonarCloud. El cambio de runner a Jest sigue pendiente.
+- NestJS Observe está cableado, pero no envía telemetría hasta definir `OBSERVE_APP_KEY` y `OBSERVE_APP_SECRET`. Para enlazarlo en local: `npx @nestjs/observe link`.

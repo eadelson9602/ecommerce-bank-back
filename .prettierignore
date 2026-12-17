@@ -1,0 +1,9 @@
+node_modules
+dist
+coverage
+*.min.js
+package-lock.json
+eslint.config.mjs
+src/prisma/contract.json
+src/prisma/contract.d.ts
+migrations

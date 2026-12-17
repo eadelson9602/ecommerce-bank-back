@@ -1,0 +1,142 @@
+// use prisma-8
+
+enum ShippingMethod {
+  @@type("pg/text@1")
+  URBAN     = "URBAN"
+  NATIONAL  = "NATIONAL"
+  EXPRESS   = "EXPRESS"
+}
+
+enum ReservationStatus {
+  @@type("pg/text@1")
+  HELD      = "HELD"
+  CAPTURED  = "CAPTURED"
+  RELEASED  = "RELEASED"
+}
+
+enum PaymentStatus {
+  @@type("pg/text@1")
+  PENDING   = "PENDING"
+  APPROVED  = "APPROVED"
+  DECLINED  = "DECLINED"
+  VOIDED    = "VOIDED"
+  ERROR     = "ERROR"
+}
+
+enum DeliveryStatus {
+  @@type("pg/text@1")
+  ASIGNADA = "ASIGNADA"
+}
+
+model Product {
+  id               Uuid                     @id @onCreate(uuid(7))
+  name             String
+  description      String
+  priceInCents     Int
+  imageSrc         String
+  imageSrcSet      String
+  imageWidth       Int
+  imageHeight      Int
+  createdAt        temporal.CreatedAt
+  updatedAt        temporal.UpdatedAt
+  inventory        Inventory?
+  checkoutLines    CheckoutLine[]
+  reservationLines StockReservationLine[]
+  deliveryLines    DeliveryLine[]
+}
+
+model Inventory {
+  productId Uuid    @id
+  onHand    Int     @default(0)
+  reserved  Int     @default(0)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+}
+
+model Customer {
+  id           Uuid               @id @onCreate(uuid(7))
+  email        String             @unique
+  passwordHash String
+  createdAt    temporal.CreatedAt
+  sessions     CheckoutSession[]
+}
+
+model CheckoutSession {
+  id             Uuid              @id @onCreate(uuid(7))
+  customerId     Uuid?
+  customer       Customer?         @relation(fields: [customerId], references: [id])
+  guestEmail     String?
+  shippingMethod ShippingMethod?
+  addressLine    String?
+  city           String?
+  region         String?
+  createdAt      temporal.CreatedAt
+  updatedAt      temporal.UpdatedAt
+  lines          CheckoutLine[]
+  reservations   StockReservation[]
+  payments       Payment[]
+}
+
+model CheckoutLine {
+  id        Uuid            @id @onCreate(uuid(7))
+  sessionId Uuid
+  session   CheckoutSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  productId Uuid
+  product   Product         @relation(fields: [productId], references: [id])
+  quantity  Int
+
+  @@unique([sessionId, productId])
+}
+
+model StockReservation {
+  id        Uuid               @id @onCreate(uuid(7))
+  sessionId Uuid
+  session   CheckoutSession    @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  status    ReservationStatus
+  expiresAt DateTime
+  createdAt temporal.CreatedAt
+  lines     StockReservationLine[]
+}
+
+model StockReservationLine {
+  id            Uuid             @id @onCreate(uuid(7))
+  reservationId Uuid
+  reservation   StockReservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  productId     Uuid
+  product       Product          @relation(fields: [productId], references: [id])
+  quantity      Int
+}
+
+model Payment {
+  id                   Uuid            @id @onCreate(uuid(7))
+  reference            String          @unique
+  idempotencyKey       String          @unique
+  sessionId            Uuid
+  session              CheckoutSession @relation(fields: [sessionId], references: [id])
+  amountInCents        Int
+  currency             String          @default("COP")
+  status               PaymentStatus
+  customerEmail        String
+  gatewayTransactionId String?
+  createdAt            temporal.CreatedAt
+  updatedAt            temporal.UpdatedAt
+  delivery             Delivery?
+}
+
+model Delivery {
+  id        Uuid            @id @onCreate(uuid(7))
+  paymentId Uuid            @unique
+  payment   Payment         @relation(fields: [paymentId], references: [id])
+  reference String          @unique
+  status    DeliveryStatus
+  createdAt temporal.CreatedAt
+  lines     DeliveryLine[]
+}
+
+model DeliveryLine {
+  id         Uuid     @id @onCreate(uuid(7))
+  deliveryId Uuid
+  delivery   Delivery @relation(fields: [deliveryId], references: [id], onDelete: Cascade)
+  productId  Uuid
+  product    Product  @relation(fields: [productId], references: [id])
+  quantity   Int
+}

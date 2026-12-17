@@ -1,0 +1,15 @@
+node --input-type=module -e '
+import { readFileSync, writeFileSync } from "node:fs";
+
+const file = process.argv[1];
+const cleaned =
+  readFileSync(file, "utf8")
+    .replace(/\r\n/g, "\n")
+    .replace(/\n*Co-authored-by: Grok Build <cursoragent@cursor\.com>\n?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim() + "\n";
+
+writeFileSync(file, cleaned);
+' "$1"
+
+./node_modules/.bin/commitlint --edit "$1"

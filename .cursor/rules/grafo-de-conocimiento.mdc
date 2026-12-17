@@ -1,0 +1,13 @@
+---
+description: Al agregar o cambiar un fragmento, regenera el grafo de conocimiento compuesto
+globs: src/knowledge/**/*.graph.ts
+alwaysApply: false
+---
+
+# Grafo de conocimiento
+
+Cada fragmento vive en `src/knowledge/**/*.graph.ts` y exporta `knowledgeGraph`.
+
+No edites a mano `src/knowledge/knowledge-graph.index.ts` ni `docs/grafo-de-conocimiento.md`. Esos dos archivos son el grafo compuesto: el índice importa todos los fragmentos y el documento dibuja el resultado.
+
+Al agregar, renombrar o borrar un fragmento, ejecuta `npm run knowledge:sync`. El pre-commit lo vuelve a correr y deja ambos archivos en el commit. Las pruebas fallan si el índice no cubre cada `*.graph.ts` o si el documento no dibuja el grafo compuesto.

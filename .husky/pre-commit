@@ -1,0 +1,4 @@
+npm run knowledge:sync
+git add -- src/knowledge/knowledge-graph.index.ts docs/grafo-de-conocimiento.md
+npx lint-staged
+npm test
