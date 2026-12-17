@@ -1,0 +1,243 @@
+import { afterEach, describe, expect, it } from '@jest/globals';
+import type { ReserveCharge } from '../../domain/ports/charge.repository.port.js';
+import { PrismaChargeRepository, type ChargeDatabase } from './prisma-charge.repository.js';
+
+describe('PrismaChargeRepository', () => {
+  const previous = process.env.DATABASE_URL;
+  afterEach(() => {
+    process.env.DATABASE_URL = previous;
+  });
+
+  it('bloquea en orden de producto y no crea el pago si falta stock', async () => {
+    process.env.DATABASE_URL =
+      previous ?? 'postgresql://ecommerce:ecommerce@localhost:5432/ecommerce';
+    const database = memoryDatabase();
+    const repository = new PrismaChargeRepository(database);
+
+    await expect(repository.reserve(charge(['b', 'a']))).resolves.toBe('OUT_OF_STOCK');
+
+    expect(database.locks).toEqual(['a']);
+    expect(database.inventory.map((row) => row.reserved)).toEqual([0, 1]);
+    expect(database.payments).toHaveLength(0);
+  });
+
+  it('reserva, recuerda la clave y libera el stock si se anula', async () => {
+    process.env.DATABASE_URL =
+      previous ?? 'postgresql://ecommerce:ecommerce@localhost:5432/ecommerce';
+    const database = memoryDatabase();
+    database.inventory[1] = { productId: 'a', onHand: 2, reserved: 0 };
+    const repository = new PrismaChargeRepository(database);
+    const reserved = await repository.reserve(charge(['b', 'a']));
+
+    expect(database.locks).toEqual(['a', 'b']);
+    expect(reserved).toMatchObject({ status: 'PENDING', amountInCents: 1000 });
+    await expect(repository.findByIdempotencyKey('key-1')).resolves.toMatchObject({
+      reference: 'ref-1',
+    });
+    await expect(repository.findByReference('ref-1', 'other')).resolves.toBeNull();
+    await repository.release('ref-1');
+
+    expect(database.inventory.map((row) => row.reserved)).toEqual([0, 0]);
+    expect(database.reservations[0]?.status).toBe('RELEASED');
+    expect(database.payments[0]?.status).toBe('ERROR');
+    await repository.attach('ref-1', 'gw-9');
+    expect(database.payments[0]?.gatewayTransactionId).toBe('gw-9');
+    await expect(repository.release('missing')).resolves.toBeUndefined();
+  });
+
+  it('propaga un fallo de base que no es falta de stock', async () => {
+    process.env.DATABASE_URL =
+      previous ?? 'postgresql://ecommerce:ecommerce@localhost:5432/ecommerce';
+    const database = memoryDatabase();
+    database.transaction = () => Promise.reject(new Error('db'));
+    const repository = new PrismaChargeRepository(database);
+
+    await expect(repository.reserve(charge(['a']))).rejects.toThrow('db');
+  });
+});
+
+function charge(productIds: string[]): ReserveCharge {
+  return {
+    sessionId: 'session-1',
+    idempotencyKey: 'key-1',
+    reference: 'ref-1',
+    amountInCents: 1000,
+    customerEmail: 'ada@example.com',
+    lines: productIds.map((productId) => ({ productId, quantity: 1 })),
+  };
+}
+
+function memoryDatabase(): ChargeDatabase & {
+  locks: string[];
+  inventory: { productId: string; onHand: number; reserved: number }[];
+  payments: { status: string }[];
+  reservations: { status: string }[];
+} {
+  const inventory = [
+    { productId: 'b', onHand: 4, reserved: 0 },
+    { productId: 'a', onHand: 1, reserved: 1 },
+  ];
+  const reservations: { id: string; sessionId: string; status: string }[] = [];
+  const lines: { reservationId: string; productId: string; quantity: number }[] = [];
+  const payments: {
+    id: string;
+    reference: string;
+    idempotencyKey: string;
+    sessionId: string;
+    amountInCents: number;
+    status: 'PENDING' | 'ERROR';
+    gatewayTransactionId: string | null;
+  }[] = [];
+  const locks: string[] = [];
+  const sequence = { value: 0 };
+  const database = {
+    locks,
+    inventory,
+    payments,
+    reservations,
+    transaction: <T>(work: (tx: ChargeDatabase) => Promise<T>) =>
+      rollback(work, database, { inventory, reservations, lines, payments }),
+    orm: {
+      public: {
+        Inventory: inventoryTable(inventory, locks),
+        StockReservation: reservationTable(reservations, sequence),
+        StockReservationLine: reservationLines(lines),
+        Payment: paymentTable(payments, sequence),
+      },
+    },
+  };
+  return database;
+}
+
+function rollback<T>(
+  work: (tx: ChargeDatabase) => Promise<T>,
+  database: ChargeDatabase,
+  state: {
+    inventory: { productId: string; onHand: number; reserved: number }[];
+    reservations: { id: string; sessionId: string; status: string }[];
+    lines: { reservationId: string; productId: string; quantity: number }[];
+    payments: { status: string }[];
+  },
+): Promise<T> {
+  const snapshot = JSON.stringify(state);
+  return work(database).catch((error: unknown) => {
+    const restored = JSON.parse(snapshot) as typeof state;
+    state.inventory.splice(0, state.inventory.length, ...restored.inventory);
+    state.reservations.splice(0, state.reservations.length, ...restored.reservations);
+    state.lines.splice(0, state.lines.length, ...restored.lines);
+    state.payments.splice(0, state.payments.length, ...restored.payments);
+    throw error;
+  });
+}
+
+function inventoryTable(
+  inventory: { productId: string; onHand: number; reserved: number }[],
+  locks: string[],
+): ChargeDatabase['orm']['public']['Inventory'] {
+  return {
+    where(query) {
+      return {
+        forNoKeyUpdate: () => ({
+          first: () => {
+            locks.push(query.productId);
+            return Promise.resolve(
+              inventory.find((row) => row.productId === query.productId) ?? null,
+            );
+          },
+        }),
+        update: (data) => {
+          const row = inventory.find((item) => item.productId === query.productId);
+          if (row) row.reserved = data.reserved;
+          return Promise.resolve();
+        },
+      };
+    },
+  };
+}
+
+function reservationTable(
+  reservations: { id: string; sessionId: string; status: string }[],
+  sequence: { value: number },
+): ChargeDatabase['orm']['public']['StockReservation'] {
+  return {
+    create: (data) => {
+      const row = {
+        id: `r-${(sequence.value += 1)}`,
+        sessionId: data.sessionId,
+        status: data.status,
+      };
+      reservations.push(row);
+      return Promise.resolve(row);
+    },
+    where: (query) => ({
+      first: () => Promise.resolve(match(reservations, query)),
+      update: (data) => {
+        const row = match(reservations, query);
+        if (row) Object.assign(row, data);
+        return Promise.resolve();
+      },
+    }),
+  };
+}
+
+function reservationLines(
+  lines: { reservationId: string; productId: string; quantity: number }[],
+): ChargeDatabase['orm']['public']['StockReservationLine'] {
+  return {
+    create: (data) => {
+      lines.push(data);
+      return Promise.resolve();
+    },
+    where: (query) => ({
+      all: () =>
+        Promise.resolve(lines.filter((line) => line.reservationId === query.reservationId)),
+    }),
+  };
+}
+
+function paymentTable(
+  payments: {
+    id: string;
+    reference: string;
+    idempotencyKey: string;
+    sessionId: string;
+    amountInCents: number;
+    status: 'PENDING' | 'ERROR';
+    gatewayTransactionId: string | null;
+  }[],
+  sequence: { value: number },
+): ChargeDatabase['orm']['public']['Payment'] {
+  return {
+    create: (data) => {
+      const row = {
+        id: `p-${(sequence.value += 1)}`,
+        reference: data.reference,
+        idempotencyKey: data.idempotencyKey,
+        sessionId: data.sessionId,
+        amountInCents: data.amountInCents,
+        status: 'PENDING' as const,
+        gatewayTransactionId: null,
+      };
+      payments.push(row);
+      return Promise.resolve(row);
+    },
+    where: (query) => ({
+      first: () => Promise.resolve(match(payments, query)),
+      update: (data) => {
+        const row = match(payments, query);
+        if (row) Object.assign(row, data);
+        return Promise.resolve();
+      },
+    }),
+  };
+}
+
+function match<T extends object>(rows: T[], query: Record<string, string>): T | null {
+  return (
+    rows.find((row) =>
+      Object.entries(query).every(
+        ([key, value]) => String((row as Record<string, unknown>)[key]) === value,
+      ),
+    ) ?? null
+  );
+}

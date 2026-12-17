@@ -12,4 +12,5 @@ export type GatewayTransaction = {
   id: string;
   reference: string;
   status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'VOIDED' | 'ERROR';
+  threeDsHtml?: string | null;
 };

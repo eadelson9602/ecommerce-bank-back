@@ -37,6 +37,7 @@ flowchart LR
   rule_catalog_cache["Caché del catálogo"]
   rule_image_variants["Variantes de imagen"]
   rule_existing_email["Correo ya registrado"]
+  rule_reserve_before_charge["Reserva antes del cobro"]
   feature_f1["F1 Fundación"]
   feature_f2["F2 Catálogo"]
   feature_f3["F3 Carrito y sesión"]
@@ -81,6 +82,7 @@ flowchart LR
   rule_catalog_cache -->|caches| entity_product
   rule_image_variants -->|renders| entity_product
   rule_existing_email -->|constrains| entity_customer
+  rule_reserve_before_charge -->|constrains| entity_stock_reservation
   feature_f1 -->|precedes| feature_f2
   feature_f2 -->|precedes| feature_f3
   feature_f3 -->|precedes| feature_f4
