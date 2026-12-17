@@ -36,6 +36,7 @@ flowchart LR
   rule_no_card_data["Sin datos de tarjeta"]
   rule_catalog_cache["Caché del catálogo"]
   rule_image_variants["Variantes de imagen"]
+  rule_existing_email["Correo ya registrado"]
   feature_f1["F1 Fundación"]
   feature_f2["F2 Catálogo"]
   feature_f3["F3 Carrito y sesión"]
@@ -79,6 +80,7 @@ flowchart LR
   rule_no_card_data -->|constrains| integration_card_gateway
   rule_catalog_cache -->|caches| entity_product
   rule_image_variants -->|renders| entity_product
+  rule_existing_email -->|constrains| entity_customer
   feature_f1 -->|precedes| feature_f2
   feature_f2 -->|precedes| feature_f3
   feature_f3 -->|precedes| feature_f4

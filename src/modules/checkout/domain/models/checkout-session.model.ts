@@ -9,10 +9,22 @@ export type CheckoutLine = {
   image: ProductImage;
 };
 
+export type CheckoutContact = {
+  guestEmail: string;
+  addressLine: string;
+  city: string;
+  region: string;
+};
+
 export type CheckoutSession = {
   id: string;
   lines: readonly CheckoutLine[];
   productSubtotalInCents: number;
+  guestEmail: string | null;
+  addressLine: string | null;
+  city: string | null;
+  region: string | null;
+  customerId: string | null;
 };
 
 export type CheckoutLineError = 'CHECKOUT_NOT_FOUND' | 'PRODUCT_NOT_FOUND' | 'LINE_NOT_FOUND';

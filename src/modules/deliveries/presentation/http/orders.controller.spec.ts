@@ -1,0 +1,35 @@
+import { describe, expect, it } from '@jest/globals';
+import { UnauthorizedException } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import type { Request } from 'express';
+import { CurrentCustomerUseCase } from '../../../identity/application/use-cases/current-customer.use-case.js';
+import { OrdersController } from './orders.controller.js';
+
+describe('OrdersController', () => {
+  it('exige sesión y, con cuenta, responde una lista vacía', async () => {
+    const missing = await controller({
+      execute: () => Promise.resolve({ ok: false as const, error: 'UNAUTHENTICATED' as const }),
+    });
+    await expect(missing.list({ headers: {} } as Request)).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+
+    const signed = await controller({
+      execute: () =>
+        Promise.resolve({ ok: true as const, value: { id: 'c1', email: 'ada@example.com' } }),
+    });
+    await expect(
+      signed.list({ headers: { cookie: 'customer_session=token' } } as Request),
+    ).resolves.toEqual([]);
+  });
+});
+
+async function controller(current: {
+  execute: CurrentCustomerUseCase['execute'];
+}): Promise<OrdersController> {
+  const moduleRef = await Test.createTestingModule({
+    controllers: [OrdersController],
+    providers: [{ provide: CurrentCustomerUseCase, useValue: current }],
+  }).compile();
+  return moduleRef.get(OrdersController);
+}

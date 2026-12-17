@@ -46,6 +46,7 @@ const rules: GraphNode[] = [
     medium: 768,
     large: 1200,
   }),
+  node('rule.existing-email', 'rule', 'Correo ya registrado', { requiresLogin: true }),
 ];
 
 const features: GraphNode[] = [
@@ -101,6 +102,7 @@ const constraints: GraphEdge[] = [
   edge('rule.no-card-data', 'integration.card-gateway', 'constrains'),
   edge('rule.catalog-cache', 'entity.product', 'caches'),
   edge('rule.image-variants', 'entity.product', 'renders'),
+  edge('rule.existing-email', 'entity.customer', 'constrains'),
 ];
 
 const sequence: GraphEdge[] = [

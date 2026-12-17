@@ -2,6 +2,7 @@ import { Inject, Injectable, Optional } from '@nestjs/common';
 import { db } from '../../../../prisma/db.js';
 import { CHECKOUT_DATABASE } from '../../domain/checkout.tokens.js';
 import type {
+  CheckoutContact,
   CheckoutLineError,
   CheckoutSession,
 } from '../../domain/models/checkout-session.model.js';
@@ -25,6 +26,9 @@ export interface QueryChain {
   include(relation: string, refine?: (child: QueryChain) => unknown): QueryChain;
   first(query: { id: string }): Promise<CheckoutSessionRecord | null>;
   create(data: Record<string, never>): Promise<{ id: unknown }>;
+  where(query: { id: string }): {
+    update(data: Record<string, string | null>): Promise<unknown>;
+  };
 }
 
 export interface CheckoutDatabase {
@@ -111,6 +115,31 @@ export class PrismaCheckoutSessionRepository implements CheckoutSessionRepositor
     }).first();
     if (!current) return 'LINE_NOT_FOUND';
     await this.client.orm.public.CheckoutLine.where({ id: String(current.id) }).delete();
+    return this.reload(sessionId);
+  }
+
+  async saveContact(
+    sessionId: string,
+    contact: CheckoutContact,
+  ): Promise<CheckoutSession | 'CHECKOUT_NOT_FOUND'> {
+    return this.patch(sessionId, contact);
+  }
+
+  async linkCustomer(
+    sessionId: string,
+    customerId: string,
+    email: string,
+  ): Promise<CheckoutSession | 'CHECKOUT_NOT_FOUND'> {
+    return this.patch(sessionId, { customerId, guestEmail: email });
+  }
+
+  private async patch(
+    sessionId: string,
+    data: Record<string, string | null>,
+  ): Promise<CheckoutSession | 'CHECKOUT_NOT_FOUND'> {
+    const current = await this.load(sessionId);
+    if (!current) return 'CHECKOUT_NOT_FOUND';
+    await this.client.orm.public.CheckoutSession.where({ id: sessionId }).update(data);
     return this.reload(sessionId);
   }
 

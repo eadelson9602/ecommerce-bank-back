@@ -18,9 +18,9 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'39d799588076ddc0c79ba63a9435562fa2c7541050823bcab5fe39b7f8778861'>;
+  StorageHashBase<'a38c7f4ff13c0736844e0820d43d8cd6055d96932abe082724df2823843489d0'>;
 export type ExecutionHash =
-  ExecutionHashBase<'7ebd09c56c7bff3688e8087b23305d758db3817cb9abc5b3a7146c9c4cda1f94'>;
+  ExecutionHashBase<'240275e1834a65bd82e34a938ce24a144e2c712e67526d8bb2ab47f073f248c1'>;
 export type ProfileHash =
   ProfileHashBase<'acce1918cc027c4643d54a338c3244818bcb05a68c5bf3bee655dc1ed12e8310'>;
 
@@ -384,8 +384,18 @@ export namespace Models {
     email: FieldOutputTypes['public']['Customer']['email'];
     id: FieldOutputTypes['public']['Customer']['id'];
     passwordHash: FieldOutputTypes['public']['Customer']['passwordHash'];
+    authSessions: public_CustomerSession[];
     sessions: public_CheckoutSession[];
-    readonly [RelationKeys]?: 'sessions';
+    readonly [RelationKeys]?: 'authSessions' | 'sessions';
+  };
+  export type public_CustomerSession = {
+    createdAt: FieldOutputTypes['public']['CustomerSession']['createdAt'];
+    customerId: FieldOutputTypes['public']['CustomerSession']['customerId'];
+    expiresAt: FieldOutputTypes['public']['CustomerSession']['expiresAt'];
+    id: FieldOutputTypes['public']['CustomerSession']['id'];
+    tokenHash: FieldOutputTypes['public']['CustomerSession']['tokenHash'];
+    customer: public_Customer;
+    readonly [RelationKeys]?: 'customer';
   };
   export type public_Delivery = {
     createdAt: FieldOutputTypes['public']['Delivery']['createdAt'];
@@ -473,6 +483,7 @@ export declare const models: {
     CheckoutLine: Models.public_CheckoutLine;
     CheckoutSession: Models.public_CheckoutSession;
     Customer: Models.public_Customer;
+    CustomerSession: Models.public_CustomerSession;
     Delivery: Models.public_Delivery;
     DeliveryLine: Models.public_DeliveryLine;
     Inventory: Models.public_Inventory;
@@ -687,6 +698,66 @@ type ContractBase = Omit<
               uniques: readonly [{ readonly columns: readonly ['email'] }];
               indexes: readonly [];
               foreignKeys: readonly [];
+            };
+            readonly CustomerSession: {
+              columns: {
+                readonly createdAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly customerId: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly expiresAt: {
+                  readonly dataType: 'pg/timestamptz';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly nullable: false;
+                  readonly typeParams: { readonly precision: 3 };
+                  readonly many: false;
+                };
+                readonly id: {
+                  readonly dataType: 'pg/uuid';
+                  readonly codecId: 'pg/uuid@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+                readonly tokenHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly many: false;
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['tokenHash'] }];
+              indexes: readonly [
+                {
+                  readonly name: 'CustomerSession_customerId_idx_b2a8a46c';
+                  readonly prefix: 'CustomerSession_customerId_idx';
+                  readonly columns: readonly ['customerId'];
+                  readonly unique: false;
+                },
+              ];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'CustomerSession';
+                    readonly columns: readonly ['customerId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'Customer';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
             };
             readonly Delivery: {
               columns: {
@@ -1207,6 +1278,10 @@ type ContractBase = Omit<
       readonly model: 'CheckoutSession';
     };
     readonly Customer: { readonly namespace: 'public' & NamespaceId; readonly model: 'Customer' };
+    readonly CustomerSession: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'CustomerSession';
+    };
     readonly Delivery: { readonly namespace: 'public' & NamespaceId; readonly model: 'Delivery' };
     readonly DeliveryLine: {
       readonly namespace: 'public' & NamespaceId;
@@ -1418,6 +1493,17 @@ type ContractBase = Omit<
               };
             };
             readonly relations: {
+              readonly authSessions: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'CustomerSession';
+                };
+                readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['customerId'];
+                };
+              };
               readonly sessions: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -1438,6 +1524,63 @@ type ContractBase = Omit<
                 readonly email: { readonly column: 'email' };
                 readonly id: { readonly column: 'id' };
                 readonly passwordHash: { readonly column: 'passwordHash' };
+              };
+            };
+          };
+          readonly CustomerSession: {
+            readonly fields: {
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly customerId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly expiresAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-date@1';
+                  readonly typeParams: { readonly precision: 3 };
+                };
+              };
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
+              };
+              readonly tokenHash: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+            };
+            readonly relations: {
+              readonly customer: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Customer';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['customerId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'CustomerSession';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly customerId: { readonly column: 'customerId' };
+                readonly expiresAt: { readonly column: 'expiresAt' };
+                readonly id: { readonly column: 'id' };
+                readonly tokenHash: { readonly column: 'tokenHash' };
               };
             };
           };
@@ -2089,6 +2232,26 @@ type ContractBase = Omit<
           readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
           readonly ref: {
             readonly entry: 'Customer';
+            readonly field: 'id';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: {
+            readonly id: 'timestampNow';
+            readonly kind: 'generator';
+            readonly params: { readonly precision: 3 };
+          };
+          readonly ref: {
+            readonly entry: 'CustomerSession';
+            readonly field: 'createdAt';
+            readonly namespace: 'public';
+          };
+        },
+        {
+          readonly onCreate: { readonly id: 'uuidv7'; readonly kind: 'generator' };
+          readonly ref: {
+            readonly entry: 'CustomerSession';
             readonly field: 'id';
             readonly namespace: 'public';
           };
