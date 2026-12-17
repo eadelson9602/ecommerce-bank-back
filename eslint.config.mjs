@@ -55,7 +55,7 @@ export default tseslint.config(
     files: ['test/**/*.ts', '**/*.spec.ts'],
     languageOptions: {
       globals: {
-        ...globals.vitest,
+        ...globals.jest,
       },
     },
     rules: {

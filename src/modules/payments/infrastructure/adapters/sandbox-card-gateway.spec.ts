@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { CardGatewayNotConfiguredError } from '../../domain/errors/card-gateway-not-configured.error.js';
 import type { CardCharge } from '../../domain/models/gateway-transaction.model.js';
 import { SandboxCardGateway } from './sandbox-card-gateway.js';

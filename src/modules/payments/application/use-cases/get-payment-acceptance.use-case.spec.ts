@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { GetPaymentAcceptanceUseCase } from './get-payment-acceptance.use-case.js';
 import type { CardGatewayPort } from '../../domain/ports/card-gateway.port.js';
 

@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { Result } from './result.js';
 
 describe('Result', () => {

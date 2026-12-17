@@ -25,7 +25,7 @@ Validation works with Zod, Valibot, ArkType or any other Standard Schema library
 
 A route handler can return a web `Response`, a `ReadableStream` or an async generator, and Nest streams it as it's produced (https://docs.nestjs.com/http/streaming-responses.md).
 
-Nest's packages are ESM only, and this project is ESM too: relative imports end in `.js`, `__dirname` doesn't exist (use `import.meta.dirname`), and tests run on Vitest, so mocks are `vi.fn()`, not `jest.fn()`.
+Nest's packages are ESM only, and this project is ESM too: relative imports end in `.js`, `__dirname` doesn't exist (use `import.meta.dirname`), and tests run on Jest with `node --experimental-vm-modules`, so mocks are `jest.fn()` from `@jest/globals`.
 
 In this project, `src/main.ts` creates the app and `src/bootstrap-app.ts` applies prefix `/api`, CORS, ValidationPipe, el filtro de errores y Swagger. `src/modules/app/app.module.ts` is the root module. Each business context lives in `src/modules/<context>/{domain,application,infrastructure,presentation}`: domain holds models and ports, application holds use cases, infrastructure holds adapters, and presentation/http will hold controllers. Health lives in `src/infrastructure/health` and is outside the `/api` prefix. Shared `Result` and the HTTP error envelope live in `src/common`. Unit tests sit beside the code as `*.spec.ts` and the e2e test is in `test/`; Vitest runs them (`npm test`, `npm run test:e2e`). The process listens on `PORT` (3000 by default) and `0.0.0.0`.
 

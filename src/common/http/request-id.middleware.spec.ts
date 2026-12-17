@@ -1,29 +1,30 @@
+import { describe, expect, it, jest } from '@jest/globals';
 import type { NextFunction, Request, Response } from 'express';
 import { requestIdMiddleware } from './request-id.middleware.js';
 
 describe('requestIdMiddleware', () => {
   it('reutiliza el id que llega en el header', () => {
     const request = {
-      header: vi.fn().mockReturnValue('  req-entrante  '),
+      header: jest.fn().mockReturnValue('  req-entrante  '),
     } as unknown as Request;
-    const setHeader = vi.fn();
+    const setHeader = jest.fn();
     const response = { setHeader } as unknown as Response;
-    const next = vi.fn() as unknown as NextFunction;
+    const next = jest.fn() as unknown as NextFunction;
 
     requestIdMiddleware(request, response, next);
 
     expect(request.id).toBe('req-entrante');
     expect(setHeader).toHaveBeenCalledWith('X-Request-Id', 'req-entrante');
-    expect(next).toHaveBeenCalledOnce();
+    expect(next).toHaveBeenCalledTimes(1);
   });
 
   it('genera un id cuando el header llega vacío', () => {
     const request = {
-      header: vi.fn().mockReturnValue('   '),
+      header: jest.fn().mockReturnValue('   '),
     } as unknown as Request;
-    const response = { setHeader: vi.fn() } as unknown as Response;
+    const response = { setHeader: jest.fn() } as unknown as Response;
 
-    requestIdMiddleware(request, response, vi.fn());
+    requestIdMiddleware(request, response, jest.fn());
 
     expect(request.id).toEqual(expect.any(String));
     expect(request.id?.trim()).not.toBe('');

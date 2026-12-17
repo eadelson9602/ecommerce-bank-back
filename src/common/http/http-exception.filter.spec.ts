@@ -1,3 +1,4 @@
+import { describe, expect, it, jest } from '@jest/globals';
 import {
   ArgumentsHost,
   BadRequestException,
@@ -120,9 +121,9 @@ describe('HttpExceptionFilter', () => {
 
 function createHost() {
   const filter = new HttpExceptionFilter();
-  const json = vi.fn();
-  const setHeader = vi.fn();
-  const status = vi.fn().mockReturnValue({ json });
+  const json = jest.fn();
+  const setHeader = jest.fn();
+  const status = jest.fn().mockReturnValue({ json });
   const response = { setHeader, status } as unknown as Response;
   return { filter, json, setHeader, status, response };
 }

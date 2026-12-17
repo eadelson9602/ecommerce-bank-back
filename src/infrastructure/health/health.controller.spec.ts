@@ -1,21 +1,25 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 
-const { connect } = vi.hoisted(() => ({
-  connect: vi.fn().mockResolvedValue(undefined),
-}));
+const connect = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
 
-vi.mock('../../prisma/db.js', () => ({
+jest.unstable_mockModule('../../prisma/db.js', () => ({
   db: { connect },
 }));
 
-import { HealthController } from './health.controller.js';
+const { HealthController: Controller } = await import('./health.controller.js');
 
 describe('HealthController', () => {
-  const controller = new HealthController();
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousDatabaseUrl = process.env.DATABASE_URL;
+  const controller = new Controller();
 
   beforeEach(() => {
     connect.mockClear();
-    vi.unstubAllEnvs();
+  });
+
+  afterEach(() => {
+    restoreEnv('NODE_ENV', previousNodeEnv);
+    restoreEnv('DATABASE_URL', previousDatabaseUrl);
   });
 
   it('responde ok en liveness', () => {
@@ -31,8 +35,8 @@ describe('HealthController', () => {
   });
 
   it('no marca la base si falta la url de conexión', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('DATABASE_URL', '');
+    process.env.NODE_ENV = 'production';
+    delete process.env.DATABASE_URL;
 
     expect(await controller.ready()).toEqual({
       status: 'ok',
@@ -42,8 +46,8 @@ describe('HealthController', () => {
   });
 
   it('marca la base como conectada cuando hay url y no es una prueba', async () => {
-    vi.stubEnv('NODE_ENV', 'production');
-    vi.stubEnv('DATABASE_URL', 'postgresql://ecommerce:ecommerce@localhost:5432/ecommerce');
+    process.env.NODE_ENV = 'production';
+    process.env.DATABASE_URL = 'postgresql://ecommerce:ecommerce@localhost:5432/ecommerce';
 
     expect(await controller.ready()).toEqual({
       status: 'ok',
@@ -54,3 +58,11 @@ describe('HealthController', () => {
     });
   });
 });
+
+function restoreEnv(name: 'NODE_ENV' | 'DATABASE_URL', value: string | undefined): void {
+  if (value === undefined) {
+    delete process.env[name];
+    return;
+  }
+  process.env[name] = value;
+}

@@ -1,44 +1,47 @@
+import { afterEach, describe, expect, it, jest } from '@jest/globals';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import { SwaggerModule } from '@nestjs/swagger';
-import { ApiErrorResponseDto } from './common/errors/api-error.response.js';
-import { listen, resolveAllowedOrigins, setupApp } from './bootstrap-app.js';
 
-vi.mock('@nestjs/swagger', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@nestjs/swagger')>();
+function swaggerDecorator(): PropertyDecorator {
+  return () => undefined;
+}
 
-  class DocumentBuilder {
-    setTitle(): this {
-      return this;
-    }
-    setDescription(): this {
-      return this;
-    }
-    setVersion(): this {
-      return this;
-    }
-    build(): { openapi: string } {
-      return { openapi: '3.0.0' };
-    }
-    addCookieAuth(): this {
-      return this;
-    }
-    addApiKey(): this {
-      return this;
-    }
-    addTag(): this {
-      return this;
-    }
+class DocumentBuilder {
+  setTitle(): this {
+    return this;
   }
+  setDescription(): this {
+    return this;
+  }
+  setVersion(): this {
+    return this;
+  }
+  build(): { openapi: string } {
+    return { openapi: '3.0.0' };
+  }
+  addCookieAuth(): this {
+    return this;
+  }
+  addApiKey(): this {
+    return this;
+  }
+  addTag(): this {
+    return this;
+  }
+}
 
-  return {
-    ...actual,
-    DocumentBuilder,
-    SwaggerModule: {
-      createDocument: vi.fn(() => ({ paths: {} })),
-      setup: vi.fn(),
-    },
-  };
-});
+jest.unstable_mockModule('@nestjs/swagger', () => ({
+  ApiProperty: swaggerDecorator,
+  ApiPropertyOptional: swaggerDecorator,
+  DocumentBuilder,
+  SwaggerModule: {
+    createDocument: jest.fn(() => ({ paths: {} })),
+    setup: jest.fn(),
+  },
+}));
+
+const { ApiErrorResponseDto } = await import('./common/errors/api-error.response.js');
+const { SwaggerModule } = await import('@nestjs/swagger');
+const { listen, resolveAllowedOrigins, setupApp } = await import('./bootstrap-app.js');
 
 describe('bootstrap', () => {
   const previousOrigins = process.env.CORS_ALLOWED_ORIGINS;
@@ -68,7 +71,7 @@ describe('bootstrap', () => {
 
     setupApp(app);
 
-    expect(app.enableShutdownHooks).toHaveBeenCalledOnce();
+    expect(app.enableShutdownHooks).toHaveBeenCalledTimes(1);
     expect(app.setGlobalPrefix).toHaveBeenCalledWith('api', {
       exclude: ['health', 'health/live'],
     });
@@ -106,13 +109,13 @@ describe('bootstrap', () => {
 
 function createApp(): NestExpressApplication {
   return {
-    enableShutdownHooks: vi.fn(),
-    use: vi.fn(),
-    enableCors: vi.fn(),
-    setGlobalPrefix: vi.fn(),
-    useGlobalPipes: vi.fn(),
-    useGlobalFilters: vi.fn(),
-    listen: vi.fn().mockResolvedValue(undefined),
-    getUrl: vi.fn().mockResolvedValue('http://127.0.0.1:3010'),
+    enableShutdownHooks: jest.fn(),
+    use: jest.fn(),
+    enableCors: jest.fn(),
+    setGlobalPrefix: jest.fn(),
+    useGlobalPipes: jest.fn(),
+    useGlobalFilters: jest.fn(),
+    listen: jest.fn().mockResolvedValue(undefined),
+    getUrl: jest.fn().mockResolvedValue('http://127.0.0.1:3010'),
   } as unknown as NestExpressApplication;
 }
