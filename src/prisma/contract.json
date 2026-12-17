@@ -876,6 +876,13 @@
                   "plane": "domain"
                 }
               },
+              "trackingTokenHash": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "updatedAt": {
                 "nullable": false,
                 "type": {
@@ -952,6 +959,9 @@
                 },
                 "status": {
                   "column": "status"
+                },
+                "trackingTokenHash": {
+                  "column": "trackingTokenHash"
                 },
                 "updatedAt": {
                   "column": "updatedAt"
@@ -1972,6 +1982,11 @@
                     "plane": "storage"
                   }
                 },
+                "trackingTokenHash": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "updatedAt": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -2026,6 +2041,11 @@
                 {
                   "columns": [
                     "reference"
+                  ]
+                },
+                {
+                  "columns": [
+                    "trackingTokenHash"
                   ]
                 }
               ]
@@ -2318,7 +2338,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "a38c7f4ff13c0736844e0820d43d8cd6055d96932abe082724df2823843489d0"
+    "storageHash": "6826911ce6d5ecd0e98b42bd683c7ab061bf6e2c7ae72b23e33bdb8b5908c1a2"
   },
   "execution": {
     "executionHash": "240275e1834a65bd82e34a938ce24a144e2c712e67526d8bb2ab47f073f248c1",

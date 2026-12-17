@@ -3,6 +3,7 @@ import { UnauthorizedException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Request } from 'express';
 import { CurrentCustomerUseCase } from '../../../identity/application/use-cases/current-customer.use-case.js';
+import { TrackOrderUseCase } from '../../../payments/application/use-cases/track-order.use-case.js';
 import { OrdersController } from './orders.controller.js';
 
 describe('OrdersController', () => {
@@ -21,6 +22,10 @@ describe('OrdersController', () => {
     await expect(
       signed.list({ headers: { cookie: 'customer_session=token' } } as Request),
     ).resolves.toEqual([]);
+
+    await expect(
+      signed.read({ headers: {} } as Request, 'ref-1', 'token-ajeno'),
+    ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 });
 
@@ -29,7 +34,16 @@ async function controller(current: {
 }): Promise<OrdersController> {
   const moduleRef = await Test.createTestingModule({
     controllers: [OrdersController],
-    providers: [{ provide: CurrentCustomerUseCase, useValue: current }],
+    providers: [
+      { provide: CurrentCustomerUseCase, useValue: current },
+      {
+        provide: TrackOrderUseCase,
+        useValue: {
+          list: () => Promise.resolve([]),
+          read: () => Promise.resolve({ ok: false as const, error: 'FORBIDDEN' as const }),
+        },
+      },
+    ],
   }).compile();
   return moduleRef.get(OrdersController);
 }

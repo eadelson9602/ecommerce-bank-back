@@ -112,7 +112,7 @@ async function exerciseEdges(): Promise<void> {
   gateway.findThrows = true;
   await expect(useCase.read('s1', paid.value.reference)).resolves.toMatchObject({
     ok: true,
-    value: { status: 'PENDING' },
+    value: { status: 'APPROVED' },
   });
   await expect(useCase.read(undefined, paid.value.reference)).resolves.toEqual({
     ok: false,
@@ -211,6 +211,30 @@ function oneUnit(): ChargeRepositoryPort & { held: number } {
       }
       held = 0;
       return Promise.resolve();
+    },
+    settle(reference: string, status: CheckoutPayment['status']) {
+      let found: CheckoutPayment | undefined;
+      for (const [key, payment] of payments) {
+        if (payment.reference !== reference) continue;
+        const next =
+          payment.status === 'PENDING' && status !== 'PENDING' ? { ...payment, status } : payment;
+        payments.set(key, next);
+        found = next;
+      }
+      return Promise.resolve(found ?? 'NOT_FOUND');
+    },
+    listPending() {
+      return Promise.resolve(
+        [...payments.values()].filter((payment) => payment.status === 'PENDING'),
+      );
+    },
+    listForCustomer() {
+      return Promise.resolve([]);
+    },
+    findTracked(reference: string) {
+      const payment = [...payments.values()].find((item) => item.reference === reference);
+      if (!payment) return Promise.resolve(null);
+      return Promise.resolve({ ...payment, sessionId: 's1', trackingTokenHash: null });
     },
   };
   return repo;

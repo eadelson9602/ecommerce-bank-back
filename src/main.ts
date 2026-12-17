@@ -5,6 +5,7 @@ import { AppModule, ObserveInstrument } from './modules/app/app.module.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    rawBody: true,
     instrument: ObserveInstrument,
   });
   setupApp(app);

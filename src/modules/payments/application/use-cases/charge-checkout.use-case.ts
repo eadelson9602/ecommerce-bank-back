@@ -97,8 +97,10 @@ export class ChargeCheckoutUseCase {
     if (!this.gateway.isConfigured()) return payment;
     try {
       const fresh = await this.gateway.findTransaction(payment.gatewayTransactionId);
-      if (!fresh) return payment;
-      return this.view(payment, fresh);
+      if (!fresh || fresh.status === 'PENDING') return fresh ? this.view(payment, fresh) : payment;
+      const settled = await this.charges.settle(payment.reference, fresh.status);
+      if (typeof settled === 'string') return this.view(payment, fresh);
+      return { ...settled, threeDsHtml: fresh.threeDsHtml ?? null };
     } catch (error) {
       if (error instanceof Error) return payment;
       throw error;

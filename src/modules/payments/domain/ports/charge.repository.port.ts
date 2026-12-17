@@ -6,6 +6,12 @@ export type CheckoutPayment = {
   amountInCents: number;
   gatewayTransactionId: string | null;
   threeDsHtml?: string | null;
+  trackingToken?: string | null;
+};
+
+export type TrackedPayment = CheckoutPayment & {
+  sessionId: string;
+  trackingTokenHash: string | null;
 };
 
 export type ReserveCharge = {
@@ -23,4 +29,11 @@ export interface ChargeRepositoryPort {
   reserve(input: ReserveCharge): Promise<CheckoutPayment | 'OUT_OF_STOCK' | 'CHECKOUT_NOT_FOUND'>;
   attach(reference: string, gatewayTransactionId: string): Promise<void>;
   release(reference: string): Promise<void>;
+  settle(
+    reference: string,
+    status: GatewayTransaction['status'],
+  ): Promise<CheckoutPayment | 'NOT_FOUND'>;
+  listPending(): Promise<CheckoutPayment[]>;
+  listForCustomer(customerId: string): Promise<CheckoutPayment[]>;
+  findTracked(reference: string): Promise<TrackedPayment | null>;
 }
