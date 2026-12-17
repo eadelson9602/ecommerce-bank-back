@@ -8,7 +8,7 @@ import { PaymentReconciler } from './payment-reconciler.js';
 
 describe('PaymentReconciler', () => {
   it('cierra los pendientes con el id guardado y no arranca el reloj en pruebas', async () => {
-    const pending = payment('gw-1');
+    const pending = payment('gw-1', 'https://evil.example/hook');
     const charges = chargesFor([pending, payment(null)]);
     const gateway = gatewayFor();
     const reconciler = new PaymentReconciler(charges, gateway);
@@ -16,14 +16,16 @@ describe('PaymentReconciler', () => {
 
     await reconciler.tick();
 
-    expect(charges.settled).toEqual([{ reference: 'ref-1', status: 'APPROVED' }]);
+    expect(charges.settled).toEqual([
+      { reference: 'https://evil.example/hook', status: 'APPROVED' },
+    ]);
     expect(gateway.ids).toEqual(['gw-1']);
     reconciler.onModuleDestroy();
   });
 });
 
-function payment(gatewayTransactionId: string | null): CheckoutPayment {
-  return { reference: 'ref-1', status: 'PENDING', amountInCents: 1000, gatewayTransactionId };
+function payment(gatewayTransactionId: string | null, reference = 'ref-1'): CheckoutPayment {
+  return { reference, status: 'PENDING', amountInCents: 1000, gatewayTransactionId };
 }
 
 function chargesFor(rows: CheckoutPayment[]): ChargeRepositoryPort & {
@@ -55,6 +57,7 @@ function gatewayFor(): CardGatewayPort & { ids: string[] } {
     getAcceptanceToken: () => Promise.resolve('acc'),
     createCharge: () => Promise.resolve({ id: 'gw', reference: 'ref-1', status: 'PENDING' }),
     findTransaction: (id) => {
+      if (id.includes('http')) return Promise.reject(new Error('url de cliente'));
       ids.push(id);
       return Promise.resolve({ id, reference: 'ref-1', status: 'APPROVED' });
     },

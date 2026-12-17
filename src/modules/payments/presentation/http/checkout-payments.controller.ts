@@ -12,9 +12,11 @@ import {
   Post,
   Req,
   ServiceUnavailableException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiHeader, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
+import { RateLimitGuard } from '../../../../common/http/rate-limit.guard.js';
 import { CHECKOUT_COOKIE, readCookie } from '../../../../common/http/session-cookie.js';
 import { Result } from '../../../../common/result/result.js';
 import { ChargeCheckoutUseCase } from '../../application/use-cases/charge-checkout.use-case.js';
@@ -38,6 +40,7 @@ export class CheckoutPaymentsController {
 
   @Post('checkout-sessions/current/payments')
   @HttpCode(200)
+  @UseGuards(RateLimitGuard)
   @ApiOperation({ summary: 'Reservar el stock y crear el cobro con un token de un solo uso' })
   @ApiHeader({ name: 'Idempotency-Key', required: true })
   async pay(

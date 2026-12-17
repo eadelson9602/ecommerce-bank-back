@@ -73,6 +73,8 @@ describe('SandboxCardGateway', () => {
       expect(body.signature).toBe(cardIntegritySignature('ref-1', 1000, 'COP', 'sec_test'));
       expect(body).not.toHaveProperty('three_ds_auth_type');
       expect(calls[1]?.url).toBe('https://sandbox.example.test/v1/transactions');
+      await gateway.createCharge({ ...charge, reference: 'https://evil.example/steal' });
+      expect(calls.at(-1)?.url).toBe('https://sandbox.example.test/v1/transactions');
       expect(gateway.isConfigured()).toBe(true);
       await expect(gateway.findTransaction('missing')).resolves.toBeNull();
       await expect(gateway.findTransaction('down')).rejects.toThrow(

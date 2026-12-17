@@ -9,6 +9,7 @@ import {
   UnauthorizedException,
   ConflictException,
   BadRequestException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
@@ -23,6 +24,7 @@ import { LoginCustomerUseCase } from '../../application/use-cases/login-customer
 import { LogoutCustomerUseCase } from '../../application/use-cases/logout-customer.use-case.js';
 import { RegisterCustomerUseCase } from '../../application/use-cases/register-customer.use-case.js';
 import type { CustomerProfile } from '../../domain/models/customer.model.js';
+import { RateLimitGuard } from '../../../../common/http/rate-limit.guard.js';
 import { CredentialsDto } from './credentials.dto.js';
 
 @ApiTags('auth')
@@ -36,6 +38,7 @@ export class AuthController {
   ) {}
 
   @Post('register')
+  @UseGuards(RateLimitGuard)
   @ApiOperation({ summary: 'Crear la cuenta y abrir su sesión' })
   @ApiResponse({ status: 201, description: 'Cuenta creada' })
   @ApiResponse({ status: 409, description: 'El correo ya tiene cuenta' })
@@ -51,6 +54,7 @@ export class AuthController {
 
   @Post('login')
   @HttpCode(200)
+  @UseGuards(RateLimitGuard)
   @ApiOperation({ summary: 'Iniciar sesión' })
   @ApiResponse({ status: 401, description: 'Correo o clave no válidos' })
   async login(
