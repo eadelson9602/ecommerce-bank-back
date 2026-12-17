@@ -160,4 +160,4 @@ Las llaves privadas de la pasarela solo viven en el entorno (`CARD_GATEWAY_BASE_
   - `src/main.ts` no entra en la cobertura: solo arranca el proceso.
 - Swagger queda en `/api/docs` y el documento OpenAPI en `/api/docs-json`. Las sesiones se documentan como cookies `customer_session` y `checkout_session`, ambas `HttpOnly`. El cobro documenta el header `Idempotency-Key`. El esquema de error es `ApiErrorResponseDto`.
 - El runner de pruebas es Jest. `npm run test:cov` exige más del 80 % en líneas, sentencias, funciones y ramas, y escribe `coverage/lcov.info` para SonarCloud.
-- NestJS Observe está cableado, pero no envía telemetría hasta definir `OBSERVE_APP_KEY` y `OBSERVE_APP_SECRET`. Para enlazarlo en local: `npx @nestjs/observe link`.
+- La imagen Docker de runtime instala solo dependencias de producción (`npm ci --omit=dev`), corre como usuario `node` y usa `prisma` en dependencies para migrar al arrancar.
