@@ -7,4 +7,5 @@ export interface CustomerRepositoryPort {
     email: string;
     passwordHash: string;
   }): Promise<Customer | 'EMAIL_ALREADY_REGISTERED'>;
+  remove(id: string): Promise<void>;
 }

@@ -1,9 +1,7 @@
 import { Module } from '@nestjs/common';
-import { IdentityModule } from '../identity/identity.module.js';
 import { ChangeCheckoutLineUseCase } from './application/use-cases/change-checkout-line.use-case.js';
 import { CreateCheckoutSessionUseCase } from './application/use-cases/create-checkout-session.use-case.js';
 import { GetCheckoutSessionUseCase } from './application/use-cases/get-checkout-session.use-case.js';
-import { LinkCheckoutCustomerUseCase } from './application/use-cases/link-checkout-customer.use-case.js';
 import { QuoteCheckoutUseCase } from './application/use-cases/quote-checkout.use-case.js';
 import { SaveCheckoutContactUseCase } from './application/use-cases/save-checkout-contact.use-case.js';
 import { CHECKOUT_SESSION_REPOSITORY } from './domain/checkout.tokens.js';
@@ -13,7 +11,6 @@ import { CheckoutDeliveryController } from './presentation/http/checkout-deliver
 import { CheckoutSessionsController } from './presentation/http/checkout-sessions.controller.js';
 
 @Module({
-  imports: [IdentityModule],
   controllers: [CheckoutSessionsController, CheckoutContactController, CheckoutDeliveryController],
   providers: [
     PrismaCheckoutSessionRepository,
@@ -21,7 +18,6 @@ import { CheckoutSessionsController } from './presentation/http/checkout-session
     GetCheckoutSessionUseCase,
     ChangeCheckoutLineUseCase,
     SaveCheckoutContactUseCase,
-    LinkCheckoutCustomerUseCase,
     QuoteCheckoutUseCase,
     { provide: CHECKOUT_SESSION_REPOSITORY, useExisting: PrismaCheckoutSessionRepository },
   ],

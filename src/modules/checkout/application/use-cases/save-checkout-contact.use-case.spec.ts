@@ -1,5 +1,4 @@
 import { describe, expect, it } from '@jest/globals';
-import type { CustomerRepositoryPort } from '../../../identity/domain/ports/customer.repository.port.js';
 import type { CheckoutSession } from '../../domain/models/checkout-session.model.js';
 import type { CheckoutSessionRepositoryPort } from '../../domain/ports/checkout-session.repository.port.js';
 import { SaveCheckoutContactUseCase } from './save-checkout-contact.use-case.js';
@@ -17,19 +16,23 @@ const session = {
 } satisfies CheckoutSession;
 
 describe('SaveCheckoutContactUseCase', () => {
-  it('pide login cuando el correo ya tiene cuenta', async () => {
-    const useCase = new SaveCheckoutContactUseCase(sessions(session), customers(true));
-
-    await expect(useCase.execute(input())).resolves.toEqual({
-      ok: false,
-      error: 'EMAIL_ALREADY_REGISTERED',
-    });
-  });
-
-  it('guarda la dirección de un correo nuevo', async () => {
-    const useCase = new SaveCheckoutContactUseCase(sessions(session), customers(false));
+  it('guarda el correo y la dirección sin pedir una cuenta', async () => {
+    const useCase = new SaveCheckoutContactUseCase(sessions(session));
 
     await expect(useCase.execute(input())).resolves.toEqual({ ok: true, value: session });
+  });
+
+  it('rechaza un correo o una dirección vacíos', async () => {
+    const useCase = new SaveCheckoutContactUseCase(sessions(session));
+
+    await expect(useCase.execute({ ...input(), email: 'sin-arroba' })).resolves.toEqual({
+      ok: false,
+      error: 'CONTACT_INVALID',
+    });
+    await expect(useCase.execute({ ...input(), sessionId: undefined })).resolves.toEqual({
+      ok: false,
+      error: 'CHECKOUT_NOT_FOUND',
+    });
   });
 });
 
@@ -53,14 +56,5 @@ function sessions(found: CheckoutSession): CheckoutSessionRepositoryPort {
     saveContact: () => Promise.resolve(found),
     linkCustomer: () => Promise.resolve(found),
     saveDelivery: () => Promise.resolve(found),
-  };
-}
-
-function customers(exists: boolean): CustomerRepositoryPort {
-  const customer = { id: 'c1', email: 'nueva@example.com', passwordHash: 'hash' };
-  return {
-    findByEmail: () => Promise.resolve(exists ? customer : null),
-    findById: () => Promise.resolve(exists ? customer : null),
-    create: () => Promise.resolve(customer),
   };
 }

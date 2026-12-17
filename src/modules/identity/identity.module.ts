@@ -12,10 +12,8 @@ import {
 } from './domain/identity.tokens.js';
 import { BcryptPasswordHasher } from './infrastructure/adapters/bcrypt-password-hasher.js';
 import { PrismaCustomerRepository } from './infrastructure/adapters/prisma-customer.repository.js';
-import { AuthController } from './presentation/http/auth.controller.js';
 
 @Module({
-  controllers: [AuthController],
   providers: [
     PrismaCustomerRepository,
     BcryptPasswordHasher,
