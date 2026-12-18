@@ -122,6 +122,12 @@ async function exerciseEdges(): Promise<void> {
     ok: false,
     error: 'CHECKOUT_NOT_FOUND',
   });
+  await expect(useCase.readLatest(undefined)).resolves.toEqual({ ok: true, value: null });
+  await expect(useCase.readLatest('s1')).resolves.toMatchObject({
+    ok: true,
+    value: { reference: paid.value.reference, productId: 'p1' },
+  });
+  await expect(useCase.readLatest('otra')).resolves.toEqual({ ok: true, value: null });
 }
 
 function input(idempotencyKey: string) {
@@ -175,6 +181,11 @@ function oneUnit(): ChargeRepositoryPort & { held: number } {
       return Promise.resolve(
         [...payments.values()].find((payment) => payment.reference === reference) ?? null,
       );
+    },
+    findLatestBySession(sessionId: string) {
+      if (sessionId !== 's1') return Promise.resolve(null);
+      const latest = [...payments.values()].at(-1);
+      return Promise.resolve(latest ? { ...latest, productId: 'p1' } : null);
     },
     reserve(input: Parameters<ChargeRepositoryPort['reserve']>[0]) {
       const run = chain.then(() => {

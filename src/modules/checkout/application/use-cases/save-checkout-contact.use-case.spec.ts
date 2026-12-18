@@ -16,6 +16,18 @@ const session = {
 } satisfies CheckoutSession;
 
 describe('SaveCheckoutContactUseCase', () => {
+  it('guarda el correo y enlaza al cliente invitado cuando el puerto está presente', async () => {
+    const useCase = new SaveCheckoutContactUseCase(sessions(session), {
+      findByEmail: () => Promise.resolve(null),
+      findById: () => Promise.resolve(null),
+      create: () => Promise.resolve('EMAIL_ALREADY_REGISTERED'),
+      upsertGuest: (email) => Promise.resolve({ id: 'c1', email, passwordHash: '' }),
+      remove: () => Promise.resolve(),
+    });
+
+    await expect(useCase.execute(input())).resolves.toEqual({ ok: true, value: session });
+  });
+
   it('guarda el correo y la dirección sin pedir una cuenta', async () => {
     const useCase = new SaveCheckoutContactUseCase(sessions(session));
 

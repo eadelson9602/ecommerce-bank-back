@@ -67,6 +67,16 @@ export class PrismaCustomerRepository
     }
   }
 
+  async upsertGuest(email: string): Promise<Customer> {
+    const existing = await this.findByEmail(email);
+    if (existing) return existing;
+    const created = await this.create({ email, passwordHash: '' });
+    if (created !== 'EMAIL_ALREADY_REGISTERED') return created;
+    const raced = await this.findByEmail(email);
+    if (!raced) throw new Error('No se pudo registrar el cliente');
+    return raced;
+  }
+
   async remove(id: string): Promise<void> {
     this.ready();
     await this.client.orm.public.Customer.where({ id }).delete();

@@ -74,6 +74,7 @@ export class PrismaCheckoutSessionRepository implements CheckoutSessionRepositor
       id: productId,
     });
     if (!product) return 'PRODUCT_NOT_FOUND';
+    if (!hasAvailableStock(product, quantity)) return 'OUT_OF_STOCK';
     const current = await this.client.orm.public.CheckoutLine.where({
       sessionId,
       productId,
@@ -99,6 +100,11 @@ export class PrismaCheckoutSessionRepository implements CheckoutSessionRepositor
       productId,
     }).first();
     if (!current) return 'LINE_NOT_FOUND';
+    const product = await this.client.orm.public.Product.include('inventory').first({
+      id: productId,
+    });
+    if (!product) return 'PRODUCT_NOT_FOUND';
+    if (!hasAvailableStock(product, quantity)) return 'OUT_OF_STOCK';
     await this.client.orm.public.CheckoutLine.where({ id: String(current.id) }).update({
       quantity,
     });
@@ -176,4 +182,13 @@ export class PrismaCheckoutSessionRepository implements CheckoutSessionRepositor
   private assetBase(): string {
     return (process.env.ASSET_BASE_URL ?? 'http://localhost:3001').replace(/\/$/, '');
   }
+}
+
+function hasAvailableStock(
+  product: { lines?: unknown; inventory?: { onHand: number; reserved: number } | null },
+  quantity: number,
+): boolean {
+  const onHand = product.inventory?.onHand ?? 0;
+  const reserved = product.inventory?.reserved ?? 0;
+  return onHand - reserved >= quantity;
 }

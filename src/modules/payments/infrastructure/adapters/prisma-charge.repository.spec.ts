@@ -93,6 +93,11 @@ describe('PrismaChargeRepository', () => {
 
     await repository.reserve(charge(['a']));
     await expect(repository.listPending()).resolves.toHaveLength(1);
+    await expect(repository.findLatestBySession('session-1')).resolves.toMatchObject({
+      reference: 'ref-1',
+      productId: 'a',
+    });
+    await expect(repository.findLatestBySession('otra')).resolves.toBeNull();
     await expect(repository.listForCustomer('ada')).resolves.toHaveLength(1);
     await expect(repository.findTracked('ref-1')).resolves.toMatchObject({
       sessionId: 'session-1',
@@ -270,6 +275,7 @@ function reservationTable(
     },
     where: (query) => ({
       first: () => Promise.resolve(match(reservations, query)),
+      all: () => Promise.resolve(reservations.filter((row) => matches(row, query))),
       update: (data) => {
         const row = match(reservations, query);
         if (row) Object.assign(row, data);

@@ -1,6 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { normalizeEmail } from '../../../../common/text/email.js';
 import { Result } from '../../../../common/result/result.js';
+import { CUSTOMER_REPOSITORY } from '../../../identity/domain/identity.tokens.js';
+import type { CustomerRepositoryPort } from '../../../identity/domain/ports/customer.repository.port.js';
 import { CHECKOUT_SESSION_REPOSITORY } from '../../domain/checkout.tokens.js';
 import type {
   CheckoutContact,
@@ -15,6 +17,9 @@ export class SaveCheckoutContactUseCase {
   constructor(
     @Inject(CHECKOUT_SESSION_REPOSITORY)
     private readonly sessions: CheckoutSessionRepositoryPort,
+    @Optional()
+    @Inject(CUSTOMER_REPOSITORY)
+    private readonly customers?: CustomerRepositoryPort,
   ) {}
 
   async execute(input: {
@@ -27,7 +32,9 @@ export class SaveCheckoutContactUseCase {
     if (!input.sessionId) return Result.fail('CHECKOUT_NOT_FOUND');
     const contact = cleanContact(input);
     if (!contact) return Result.fail('CONTACT_INVALID');
-    return this.saved(await this.sessions.saveContact(input.sessionId, contact));
+    const customer = await this.customers?.upsertGuest?.(contact.guestEmail);
+    const payload = customer ? { ...contact, customerId: customer.id } : contact;
+    return this.saved(await this.sessions.saveContact(input.sessionId, payload));
   }
 
   private saved(

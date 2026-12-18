@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { IdentityModule } from '../identity/identity.module.js';
 import { ChangeCheckoutLineUseCase } from './application/use-cases/change-checkout-line.use-case.js';
 import { CreateCheckoutSessionUseCase } from './application/use-cases/create-checkout-session.use-case.js';
 import { GetCheckoutSessionUseCase } from './application/use-cases/get-checkout-session.use-case.js';
@@ -9,9 +10,16 @@ import { PrismaCheckoutSessionRepository } from './infrastructure/adapters/prism
 import { CheckoutContactController } from './presentation/http/checkout-contact.controller.js';
 import { CheckoutDeliveryController } from './presentation/http/checkout-delivery.controller.js';
 import { CheckoutSessionsController } from './presentation/http/checkout-sessions.controller.js';
+import { CustomersController } from './presentation/http/customers.controller.js';
 
 @Module({
-  controllers: [CheckoutSessionsController, CheckoutContactController, CheckoutDeliveryController],
+  imports: [IdentityModule],
+  controllers: [
+    CheckoutSessionsController,
+    CheckoutContactController,
+    CheckoutDeliveryController,
+    CustomersController,
+  ],
   providers: [
     PrismaCheckoutSessionRepository,
     CreateCheckoutSessionUseCase,
