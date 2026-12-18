@@ -18,16 +18,23 @@ describe('SandboxCardGateway', () => {
   };
 
   it('rechaza tokenización, cobro y consulta mientras no haya llaves', async () => {
-    expect(gateway.isConfigured()).toBe(false);
-    await expect(gateway.getAcceptanceToken()).rejects.toBeInstanceOf(
-      CardGatewayNotConfiguredError,
-    );
-    await expect(gateway.createCharge(charge)).rejects.toBeInstanceOf(
-      CardGatewayNotConfiguredError,
-    );
-    await expect(gateway.findTransaction('tx-1')).rejects.toBeInstanceOf(
-      CardGatewayNotConfiguredError,
-    );
+    // El resultado no puede depender del .env de quien corre las pruebas.
+    const previous = snapshotEnv();
+    for (const key of Object.keys(previous)) delete process.env[key];
+    try {
+      expect(gateway.isConfigured()).toBe(false);
+      await expect(gateway.getAcceptanceToken()).rejects.toBeInstanceOf(
+        CardGatewayNotConfiguredError,
+      );
+      await expect(gateway.createCharge(charge)).rejects.toBeInstanceOf(
+        CardGatewayNotConfiguredError,
+      );
+      await expect(gateway.findTransaction('tx-1')).rejects.toBeInstanceOf(
+        CardGatewayNotConfiguredError,
+      );
+    } finally {
+      restoreEnv(previous);
+    }
   });
 
   it('firma el cobro y conserva el reto de autenticación', async () => {
