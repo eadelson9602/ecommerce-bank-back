@@ -4,7 +4,9 @@ import type {
   ChargeRepositoryPort,
   CheckoutPayment,
   ReserveCharge,
+  TrackedPayment,
 } from '../../domain/ports/charge.repository.port.js';
+import { newTrackingToken } from '../../domain/tracking-token.js';
 
 const RESERVATION_TTL_MS = 15 * 60 * 1000;
 
@@ -23,7 +25,7 @@ interface InventoryRow {
 interface InventoryQuery {
   where(query: { productId: string }): {
     forNoKeyUpdate(): { first(): Promise<InventoryRow | null> };
-    update(data: { reserved: number }): Promise<unknown>;
+    update(data: { onHand?: number; reserved: number }): Promise<unknown>;
   };
 }
 
@@ -47,6 +49,14 @@ interface PaymentRow extends CreatedRow {
   amountInCents: number;
   status: CheckoutPayment['status'];
   gatewayTransactionId: string | null;
+  trackingTokenHash: string | null;
+}
+
+interface PaymentQuery {
+  first(): Promise<PaymentRow | null>;
+  all(): Promise<PaymentRow[]>;
+  update(data: Record<string, string>): Promise<unknown>;
+  forNoKeyUpdate(): { first(): Promise<PaymentRow | null> };
 }
 
 interface RowQuery<T> {
@@ -72,7 +82,7 @@ export interface ChargeDatabase {
         }): Promise<unknown>;
         where(query: { reservationId: string }): { all(): Promise<ReservationLineRow[]> };
       };
-      Payment: RowQuery<PaymentRow> & {
+      Payment: {
         create(data: {
           reference: string;
           idempotencyKey: string;
@@ -81,7 +91,18 @@ export interface ChargeDatabase {
           currency: string;
           status: string;
           customerEmail: string;
+          trackingTokenHash: string;
         }): Promise<CreatedRow>;
+        where(query: Record<string, string>): PaymentQuery;
+      };
+      Delivery: {
+        create(data: { paymentId: string; reference: string; status: string }): Promise<CreatedRow>;
+      };
+      DeliveryLine: {
+        create(data: { deliveryId: string; productId: string; quantity: number }): Promise<unknown>;
+      };
+      CheckoutSession: {
+        where(query: { customerId: string }): { all(): Promise<{ id: string }[]> };
       };
     };
   };
@@ -122,6 +143,44 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
     await this.client.orm.public.Payment.where({ reference }).update({ gatewayTransactionId });
   }
 
+  async settle(
+    reference: string,
+    status: CheckoutPayment['status'],
+  ): Promise<CheckoutPayment | 'NOT_FOUND'> {
+    this.ready();
+    await this.client.transaction((tx) => this.close(tx, reference, status));
+    const payment = await this.findPayment({ reference });
+    return payment ?? 'NOT_FOUND';
+  }
+
+  async listPending(): Promise<CheckoutPayment[]> {
+    this.ready();
+    const rows = await this.client.orm.public.Payment.where({ status: 'PENDING' }).all();
+    return rows.map((row) => this.toPayment(row));
+  }
+
+  async listForCustomer(customerId: string): Promise<CheckoutPayment[]> {
+    this.ready();
+    const sessions = await this.client.orm.public.CheckoutSession.where({ customerId }).all();
+    const found: CheckoutPayment[] = [];
+    for (const session of sessions) {
+      const rows = await this.client.orm.public.Payment.where({ sessionId: session.id }).all();
+      found.push(...rows.map((row) => this.toPayment(row)));
+    }
+    return found;
+  }
+
+  async findTracked(reference: string): Promise<TrackedPayment | null> {
+    this.ready();
+    const row = await this.client.orm.public.Payment.where({ reference }).first();
+    if (!row) return null;
+    return {
+      ...this.toPayment(row),
+      sessionId: row.sessionId,
+      trackingTokenHash: row.trackingTokenHash,
+    };
+  }
+
   async release(reference: string): Promise<void> {
     this.ready();
     const payment = await this.client.orm.public.Payment.where({ reference }).first();
@@ -146,6 +205,7 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
         quantity: line.quantity,
       });
     }
+    const tracking = newTrackingToken();
     await tx.orm.public.Payment.create({
       reference: input.reference,
       idempotencyKey: input.idempotencyKey,
@@ -154,8 +214,70 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
       currency: 'COP',
       status: 'PENDING',
       customerEmail: input.customerEmail,
+      trackingTokenHash: tracking.hash,
     });
-    return this.pending(input);
+    return this.pending(input, tracking.raw);
+  }
+
+  private async close(
+    tx: ChargeDatabase,
+    reference: string,
+    status: CheckoutPayment['status'],
+  ): Promise<void> {
+    const payment = await tx.orm.public.Payment.where({ reference }).forNoKeyUpdate().first();
+    if (!payment || payment.status !== 'PENDING' || status === 'PENDING') return;
+    const reservation = await tx.orm.public.StockReservation.where({
+      sessionId: payment.sessionId,
+      status: 'HELD',
+    }).first();
+    if (!reservation) {
+      await tx.orm.public.Payment.where({ id: String(payment.id) }).update({ status });
+      return;
+    }
+    const lines = await tx.orm.public.StockReservationLine.where({
+      reservationId: String(reservation.id),
+    }).all();
+    const ordered = [...lines].sort((left, right) => left.productId.localeCompare(right.productId));
+    for (const line of ordered) await this.applyLine(tx, line, status === 'APPROVED');
+    await tx.orm.public.StockReservation.where({ id: String(reservation.id) }).update({
+      status: status === 'APPROVED' ? 'CAPTURED' : 'RELEASED',
+    });
+    if (status === 'APPROVED') await this.deliver(tx, payment, ordered);
+    await tx.orm.public.Payment.where({ id: String(payment.id) }).update({ status });
+  }
+
+  private async applyLine(
+    tx: ChargeDatabase,
+    line: ReservationLineRow,
+    approved: boolean,
+  ): Promise<void> {
+    const row = await tx.orm.public.Inventory.where({ productId: line.productId })
+      .forNoKeyUpdate()
+      .first();
+    if (!row) return;
+    await tx.orm.public.Inventory.where({ productId: line.productId }).update({
+      onHand: approved ? row.onHand - line.quantity : row.onHand,
+      reserved: Math.max(0, row.reserved - line.quantity),
+    });
+  }
+
+  private async deliver(
+    tx: ChargeDatabase,
+    payment: PaymentRow,
+    lines: ReservationLineRow[],
+  ): Promise<void> {
+    const delivery = await tx.orm.public.Delivery.create({
+      paymentId: String(payment.id),
+      reference: payment.reference,
+      status: 'ASIGNADA',
+    });
+    for (const line of lines) {
+      await tx.orm.public.DeliveryLine.create({
+        deliveryId: String(delivery.id),
+        productId: line.productId,
+        quantity: line.quantity,
+      });
+    }
   }
 
   private async lockLine(
@@ -200,7 +322,10 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
 
   private async findPayment(query: Record<string, string>): Promise<CheckoutPayment | null> {
     const row = await this.client.orm.public.Payment.where(query).first();
-    if (!row) return null;
+    return row ? this.toPayment(row) : null;
+  }
+
+  private toPayment(row: PaymentRow): CheckoutPayment {
     return {
       reference: row.reference,
       status: row.status,
@@ -209,12 +334,13 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
     };
   }
 
-  private pending(input: ReserveCharge): CheckoutPayment {
+  private pending(input: ReserveCharge, trackingToken: string): CheckoutPayment {
     return {
       reference: input.reference,
       status: 'PENDING',
       amountInCents: input.amountInCents,
       gatewayTransactionId: null,
+      trackingToken,
     };
   }
 

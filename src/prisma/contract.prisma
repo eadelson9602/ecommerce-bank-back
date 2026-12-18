@@ -128,6 +128,7 @@ model Payment {
   status               PaymentStatus
   customerEmail        String
   gatewayTransactionId String?
+  trackingTokenHash    String?         @unique
   createdAt            temporal.CreatedAt
   updatedAt            temporal.UpdatedAt
   delivery             Delivery?

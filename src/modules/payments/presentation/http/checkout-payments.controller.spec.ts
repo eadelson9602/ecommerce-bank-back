@@ -81,6 +81,7 @@ describe('CheckoutPaymentsController', () => {
       status: 'PENDING',
       amountInCents: 1000,
       threeDsHtml: '<form></form>',
+      trackingToken: null,
     });
     await expect(paid.read(request, 'ref-1')).resolves.toMatchObject({ status: 'APPROVED' });
 

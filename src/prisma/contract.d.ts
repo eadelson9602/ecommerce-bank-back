@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'a38c7f4ff13c0736844e0820d43d8cd6055d96932abe082724df2823843489d0'>;
+  StorageHashBase<'6826911ce6d5ecd0e98b42bd683c7ab061bf6e2c7ae72b23e33bdb8b5908c1a2'>;
 export type ExecutionHash =
   ExecutionHashBase<'240275e1834a65bd82e34a938ce24a144e2c712e67526d8bb2ab47f073f248c1'>;
 export type ProfileHash =
@@ -434,6 +434,7 @@ export namespace Models {
     reference: FieldOutputTypes['public']['Payment']['reference'];
     sessionId: FieldOutputTypes['public']['Payment']['sessionId'];
     status: FieldOutputTypes['public']['Payment']['status'];
+    trackingTokenHash: FieldOutputTypes['public']['Payment']['trackingTokenHash'];
     updatedAt: FieldOutputTypes['public']['Payment']['updatedAt'];
     delivery: public_Delivery | null;
     session: public_CheckoutSession;
@@ -998,6 +999,12 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
+                readonly trackingTokenHash: {
+                  readonly dataType: 'pg/text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                  readonly many: false;
+                };
                 readonly updatedAt: {
                   readonly dataType: 'pg/timestamptz';
                   readonly codecId: 'pg/timestamptz-date@1';
@@ -1010,6 +1017,7 @@ type ContractBase = Omit<
               uniques: readonly [
                 { readonly columns: readonly ['idempotencyKey'] },
                 { readonly columns: readonly ['reference'] },
+                { readonly columns: readonly ['trackingTokenHash'] },
               ];
               indexes: readonly [
                 {
@@ -1789,6 +1797,10 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
               };
+              readonly trackingTokenHash: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
               readonly updatedAt: {
                 readonly nullable: false;
                 readonly type: {
@@ -1838,6 +1850,7 @@ type ContractBase = Omit<
                 readonly reference: { readonly column: 'reference' };
                 readonly sessionId: { readonly column: 'sessionId' };
                 readonly status: { readonly column: 'status' };
+                readonly trackingTokenHash: { readonly column: 'trackingTokenHash' };
                 readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };

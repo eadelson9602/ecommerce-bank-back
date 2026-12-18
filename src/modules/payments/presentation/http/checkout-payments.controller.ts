@@ -27,6 +27,7 @@ type PaymentView = {
   status: CheckoutPayment['status'];
   amountInCents: number;
   threeDsHtml: string | null;
+  trackingToken: string | null;
 };
 
 @ApiTags('checkout-sessions')
@@ -94,5 +95,6 @@ function view(payment: CheckoutPayment): PaymentView {
     status: payment.status,
     amountInCents: payment.amountInCents,
     threeDsHtml: payment.threeDsHtml ?? null,
+    trackingToken: payment.trackingToken ?? null,
   };
 }

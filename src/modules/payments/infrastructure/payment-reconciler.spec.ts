@@ -1,0 +1,62 @@
+import { describe, expect, it } from '@jest/globals';
+import type { CardGatewayPort } from '../domain/ports/card-gateway.port.js';
+import type {
+  ChargeRepositoryPort,
+  CheckoutPayment,
+} from '../domain/ports/charge.repository.port.js';
+import { PaymentReconciler } from './payment-reconciler.js';
+
+describe('PaymentReconciler', () => {
+  it('cierra los pendientes con el id guardado y no arranca el reloj en pruebas', async () => {
+    const pending = payment('gw-1');
+    const charges = chargesFor([pending, payment(null)]);
+    const gateway = gatewayFor();
+    const reconciler = new PaymentReconciler(charges, gateway);
+    reconciler.onModuleInit();
+
+    await reconciler.tick();
+
+    expect(charges.settled).toEqual([{ reference: 'ref-1', status: 'APPROVED' }]);
+    expect(gateway.ids).toEqual(['gw-1']);
+    reconciler.onModuleDestroy();
+  });
+});
+
+function payment(gatewayTransactionId: string | null): CheckoutPayment {
+  return { reference: 'ref-1', status: 'PENDING', amountInCents: 1000, gatewayTransactionId };
+}
+
+function chargesFor(rows: CheckoutPayment[]): ChargeRepositoryPort & {
+  settled: { reference: string; status: string }[];
+} {
+  const settled: { reference: string; status: string }[] = [];
+  return {
+    settled,
+    findByIdempotencyKey: () => Promise.resolve(null),
+    findByReference: () => Promise.resolve(null),
+    reserve: () => Promise.resolve('CHECKOUT_NOT_FOUND'),
+    attach: () => Promise.resolve(),
+    release: () => Promise.resolve(),
+    settle: (reference, status) => {
+      settled.push({ reference, status });
+      return Promise.resolve({ ...rows[0], reference, status });
+    },
+    listPending: () => Promise.resolve(rows),
+    listForCustomer: () => Promise.resolve([]),
+    findTracked: () => Promise.resolve(null),
+  };
+}
+
+function gatewayFor(): CardGatewayPort & { ids: string[] } {
+  const ids: string[] = [];
+  return {
+    ids,
+    isConfigured: () => true,
+    getAcceptanceToken: () => Promise.resolve('acc'),
+    createCharge: () => Promise.resolve({ id: 'gw', reference: 'ref-1', status: 'PENDING' }),
+    findTransaction: (id) => {
+      ids.push(id);
+      return Promise.resolve({ id, reference: 'ref-1', status: 'APPROVED' });
+    },
+  };
+}

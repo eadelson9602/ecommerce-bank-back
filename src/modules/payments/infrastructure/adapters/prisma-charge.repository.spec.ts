@@ -43,6 +43,33 @@ describe('PrismaChargeRepository', () => {
     await repository.attach('ref-1', 'gw-9');
     expect(database.payments[0]?.gatewayTransactionId).toBe('gw-9');
     await expect(repository.release('missing')).resolves.toBeUndefined();
+    const closed = await repository.settle('ref-1', 'APPROVED');
+    expect(closed).toMatchObject({ status: 'ERROR' });
+  });
+
+  it('captura el stock una sola vez y deja la entrega asignada', async () => {
+    process.env.DATABASE_URL =
+      previous ?? 'postgresql://ecommerce:ecommerce@localhost:5432/ecommerce';
+    const database = memoryDatabase();
+    database.inventory[1] = { productId: 'a', onHand: 3, reserved: 0 };
+    const repository = new PrismaChargeRepository(database);
+    const reserved = await repository.reserve(charge(['a']));
+    expect(reserved).toMatchObject({ status: 'PENDING' });
+    expect(typeof reserved === 'string' ? '' : reserved.trackingToken).toEqual(expect.any(String));
+
+    await expect(repository.settle('ref-1', 'APPROVED')).resolves.toMatchObject({
+      status: 'APPROVED',
+    });
+    await expect(repository.settle('ref-1', 'APPROVED')).resolves.toMatchObject({
+      status: 'APPROVED',
+    });
+
+    expect(database.inventory[1]).toMatchObject({ onHand: 2, reserved: 0 });
+    expect(database.reservations[0]?.status).toBe('CAPTURED');
+    expect(database.deliveries).toEqual([
+      { id: expect.any(String), reference: 'ref-1', status: 'ASIGNADA' },
+    ]);
+    await expect(repository.settle('missing', 'DECLINED')).resolves.toBe('NOT_FOUND');
   });
 
   it('propaga un fallo de base que no es falta de stock', async () => {
@@ -70,8 +97,9 @@ function charge(productIds: string[]): ReserveCharge {
 function memoryDatabase(): ChargeDatabase & {
   locks: string[];
   inventory: { productId: string; onHand: number; reserved: number }[];
-  payments: { status: string }[];
+  payments: { status: string; gatewayTransactionId: string | null }[];
   reservations: { status: string }[];
+  deliveries: { reference: string; status: string }[];
 } {
   const inventory = [
     { productId: 'b', onHand: 4, reserved: 0 },
@@ -89,12 +117,14 @@ function memoryDatabase(): ChargeDatabase & {
     gatewayTransactionId: string | null;
   }[] = [];
   const locks: string[] = [];
+  const deliveries: { id: string; reference: string; status: string }[] = [];
   const sequence = { value: 0 };
   const database = {
     locks,
     inventory,
     payments,
     reservations,
+    deliveries,
     transaction: <T>(work: (tx: ChargeDatabase) => Promise<T>) =>
       rollback(work, database, { inventory, reservations, lines, payments }),
     orm: {
@@ -103,6 +133,19 @@ function memoryDatabase(): ChargeDatabase & {
         StockReservation: reservationTable(reservations, sequence),
         StockReservationLine: reservationLines(lines),
         Payment: paymentTable(payments, sequence),
+        Delivery: {
+          create: (data: { paymentId: string; reference: string; status: string }) => {
+            const row = {
+              id: `d-${(sequence.value += 1)}`,
+              reference: data.reference,
+              status: data.status,
+            };
+            deliveries.push(row);
+            return Promise.resolve(row);
+          },
+        },
+        DeliveryLine: { create: () => Promise.resolve() },
+        CheckoutSession: { where: () => ({ all: () => Promise.resolve([]) }) },
       },
     },
   };
@@ -147,7 +190,9 @@ function inventoryTable(
         }),
         update: (data) => {
           const row = inventory.find((item) => item.productId === query.productId);
-          if (row) row.reserved = data.reserved;
+          if (!row) return Promise.resolve();
+          row.reserved = data.reserved;
+          if (data.onHand !== undefined) row.onHand = data.onHand;
           return Promise.resolve();
         },
       };
@@ -202,8 +247,9 @@ function paymentTable(
     idempotencyKey: string;
     sessionId: string;
     amountInCents: number;
-    status: 'PENDING' | 'ERROR';
+    status: 'PENDING' | 'APPROVED' | 'DECLINED' | 'VOIDED' | 'ERROR';
     gatewayTransactionId: string | null;
+    trackingTokenHash: string | null;
   }[],
   sequence: { value: number },
 ): ChargeDatabase['orm']['public']['Payment'] {
@@ -217,12 +263,15 @@ function paymentTable(
         amountInCents: data.amountInCents,
         status: 'PENDING' as const,
         gatewayTransactionId: null,
+        trackingTokenHash: data.trackingTokenHash,
       };
       payments.push(row);
       return Promise.resolve(row);
     },
     where: (query) => ({
       first: () => Promise.resolve(match(payments, query)),
+      all: () => Promise.resolve(payments.filter((row) => matches(row, query))),
+      forNoKeyUpdate: () => ({ first: () => Promise.resolve(match(payments, query)) }),
       update: (data) => {
         const row = match(payments, query);
         if (row) Object.assign(row, data);
@@ -230,6 +279,12 @@ function paymentTable(
       },
     }),
   };
+}
+
+function matches(row: object, query: Record<string, string>): boolean {
+  return Object.entries(query).every(
+    ([key, value]) => String((row as Record<string, unknown>)[key]) === value,
+  );
 }
 
 function match<T extends object>(rows: T[], query: Record<string, string>): T | null {
