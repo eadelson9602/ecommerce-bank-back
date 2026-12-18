@@ -14,6 +14,7 @@ export class GetCheckoutSessionUseCase {
   ) {}
 
   async execute(id: string): Promise<Result<CheckoutSession, GetCheckoutSessionError>> {
+    if (!id) return Result.fail('CHECKOUT_NOT_FOUND');
     const session = await this.sessions.findById(id);
     if (!session) {
       return Result.fail('CHECKOUT_NOT_FOUND');

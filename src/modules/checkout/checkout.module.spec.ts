@@ -1,18 +1,25 @@
 import { describe, expect, it } from '@jest/globals';
-
 import { Test } from '@nestjs/testing';
 import { GetCheckoutSessionUseCase } from './application/use-cases/get-checkout-session.use-case.js';
+import { CHECKOUT_SESSION_REPOSITORY } from './domain/checkout.tokens.js';
 import { CheckoutModule } from './checkout.module.js';
 
 describe('CheckoutModule', () => {
   it('responde que la sesión no existe cuando el puerto no la tiene', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [CheckoutModule],
-    }).compile();
+    })
+      .overrideProvider(CHECKOUT_SESSION_REPOSITORY)
+      .useValue({
+        create: () => Promise.resolve({ id: 's1', lines: [], productSubtotalInCents: 0 }),
+        findById: () => Promise.resolve(null),
+        upsertLine: () => Promise.resolve('CHECKOUT_NOT_FOUND'),
+        updateLine: () => Promise.resolve('LINE_NOT_FOUND'),
+        removeLine: () => Promise.resolve('LINE_NOT_FOUND'),
+      })
+      .compile();
 
-    const useCase = moduleRef.get(GetCheckoutSessionUseCase);
-
-    await expect(useCase.execute('ausente')).resolves.toEqual({
+    await expect(moduleRef.get(GetCheckoutSessionUseCase).execute('ausente')).resolves.toEqual({
       ok: false,
       error: 'CHECKOUT_NOT_FOUND',
     });
