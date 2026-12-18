@@ -103,6 +103,15 @@ describe('bootstrap', () => {
     );
   });
 
+  it('escucha en 3000 cuando no hay puerto', async () => {
+    delete process.env.PORT;
+    const app = createApp();
+
+    await listen(app);
+
+    expect(app.listen).toHaveBeenCalledWith(3000, '0.0.0.0');
+  });
+
   it('escucha en el puerto configurado', async () => {
     process.env.PORT = '3010';
     const app = createApp();

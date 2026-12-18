@@ -19,6 +19,8 @@ describe('límite de peticiones', () => {
       true,
     );
     expect(allowRequest(key, 2, 60_000, 61_200)).toBe(true);
+    expect(clientKey(undefined, '/api/auth/login')).toBe('desconocido:/api/auth/login');
+    expect(clientKey('   ', '/api/auth/login')).toBe('desconocido:/api/auth/login');
   });
 
   it('responde 429 en login cuando se agota el cupo', () => {

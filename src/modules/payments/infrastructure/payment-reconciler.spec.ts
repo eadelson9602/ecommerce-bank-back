@@ -20,7 +20,11 @@ describe('PaymentReconciler', () => {
       { reference: 'https://evil.example/hook', status: 'APPROVED' },
     ]);
     expect(gateway.ids).toEqual(['gw-1']);
+    const previous = process.env.NODE_ENV;
+    process.env.NODE_ENV = 'development';
+    reconciler.onModuleInit();
     reconciler.onModuleDestroy();
+    process.env.NODE_ENV = previous;
   });
 });
 

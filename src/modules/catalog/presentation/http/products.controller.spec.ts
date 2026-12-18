@@ -29,6 +29,12 @@ describe('ProductsController', () => {
     });
 
     await expect(controller.list()).resolves.toEqual([product]);
+
+    const empty = await controllerWith({
+      list: () => Promise.resolve({ ok: false as const, error: 'unavailable' as const }),
+      find: () => Promise.resolve({ ok: false as const, error: 'not-found' as const }),
+    });
+    await expect(empty.list()).resolves.toEqual([]);
   });
 
   it('entrega la ficha cuando el producto existe', async () => {

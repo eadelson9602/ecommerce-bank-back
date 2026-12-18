@@ -45,6 +45,26 @@ describe('CheckoutSessionsController', () => {
       invalid.add(cookieRequest(), { productId: 'p', quantity: 1 }),
     ).rejects.toBeInstanceOf(BadRequestException);
   });
+
+  it('cambia y quita una línea, y responde 404 si el producto no está', async () => {
+    const request = cookieRequest();
+    const updated = await controllerWith({
+      create: () => Promise.resolve({ ok: true as const, value: session }),
+      get: () => Promise.resolve({ ok: true as const, value: session }),
+      change: () => Promise.resolve({ ok: true as const, value: session }),
+    });
+    await expect(updated.update(request, 'p1', { quantity: 2 })).resolves.toEqual(session);
+    await expect(updated.remove(request, 'p1')).resolves.toEqual(session);
+
+    const missing = await controllerWith({
+      create: () => Promise.resolve({ ok: true as const, value: session }),
+      get: () => Promise.resolve({ ok: true as const, value: session }),
+      change: () => Promise.resolve({ ok: false as const, error: 'PRODUCT_NOT_FOUND' as const }),
+    });
+    await expect(missing.update(request, 'p1', { quantity: 2 })).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
 });
 
 async function controllerWith(handlers: {

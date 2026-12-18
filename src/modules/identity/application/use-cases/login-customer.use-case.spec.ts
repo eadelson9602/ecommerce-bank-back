@@ -14,16 +14,34 @@ describe('LoginCustomerUseCase', () => {
       useCase.execute({ email: 'nadie@example.com', password: 'clave-segura' }),
     ).resolves.toEqual({ ok: false, error: 'INVALID_CREDENTIALS' });
     expect(hasher.verified).toBe(true);
+
+    const accepted = recordingHasher(true);
+    const customer = {
+      id: 'c1',
+      email: 'ada@example.com',
+      passwordHash: 'hash',
+    };
+    const signed = new LoginCustomerUseCase(customers(customer), accepted, opener());
+    await expect(
+      signed.execute({ email: 'ada@example.com', password: 'clave-segura' }),
+    ).resolves.toEqual({
+      ok: true,
+      value: { token: 'token', customer: { id: 'c1', email: 'ada@example.com' } },
+    });
+    await expect(signed.execute({ email: 'ada@example.com', password: 'corta' })).resolves.toEqual({
+      ok: false,
+      error: 'PASSWORD_INVALID',
+    });
   });
 });
 
-function recordingHasher(): PasswordHasherPort & { verified: boolean } {
+function recordingHasher(matches = false): PasswordHasherPort & { verified: boolean } {
   return {
     verified: false,
     hash: () => Promise.resolve('hash'),
     verify() {
       this.verified = true;
-      return Promise.resolve(false);
+      return Promise.resolve(matches);
     },
   };
 }
