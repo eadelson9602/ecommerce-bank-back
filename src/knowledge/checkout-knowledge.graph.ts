@@ -47,6 +47,7 @@ const rules: GraphNode[] = [
     large: 1200,
   }),
   node('rule.existing-email', 'rule', 'Correo ya registrado', { requiresLogin: true }),
+  node('rule.reserve-before-charge', 'rule', 'Reserva antes del cobro', { locksInventory: true }),
 ];
 
 const features: GraphNode[] = [
@@ -103,6 +104,7 @@ const constraints: GraphEdge[] = [
   edge('rule.catalog-cache', 'entity.product', 'caches'),
   edge('rule.image-variants', 'entity.product', 'renders'),
   edge('rule.existing-email', 'entity.customer', 'constrains'),
+  edge('rule.reserve-before-charge', 'entity.stock-reservation', 'constrains'),
 ];
 
 const sequence: GraphEdge[] = [

@@ -33,6 +33,7 @@ describe('GetPaymentAcceptanceUseCase', () => {
 function gateway(options: { token?: string; error?: Error }): CardGatewayPort {
   const failure = options.error ?? new Error('no usado');
   return {
+    isConfigured: () => true,
     getAcceptanceToken: () =>
       options.token ? Promise.resolve(options.token) : Promise.reject(failure),
     createCharge: () => Promise.reject(failure),
