@@ -1,0 +1,80 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: RDS Postgres ecommerce-bank
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: ecommerce-bank
+  DbInstanceClass:
+    Type: String
+    Default: db.t4g.micro
+  DbName:
+    Type: String
+    Default: ecommerce
+  DbUsername:
+    Type: String
+    Default: ecommerce
+
+Resources:
+  DbSubnetGroup:
+    Type: AWS::RDS::DBSubnetGroup
+    Properties:
+      DBSubnetGroupDescription: Subnets privadas ecommerce
+      SubnetIds:
+        - Fn::ImportValue: !Sub '${ProjectName}-PrivateSubnetAId'
+        - Fn::ImportValue: !Sub '${ProjectName}-PrivateSubnetBId'
+
+  DbSecret:
+    Type: AWS::SecretsManager::Secret
+    Properties:
+      Name: !Sub '${ProjectName}/rds'
+      Description: Credenciales Postgres ecommerce-bank
+      GenerateSecretString:
+        SecretStringTemplate: !Sub '{"username":"${DbUsername}","dbname":"${DbName}"}'
+        GenerateStringKey: password
+        PasswordLength: 24
+        ExcludeCharacters: '"@/\'
+        RequireEachIncludedType: true
+
+  DbInstance:
+    Type: AWS::RDS::DBInstance
+    DeletionPolicy: Snapshot
+    UpdateReplacePolicy: Snapshot
+    Properties:
+      DBInstanceIdentifier: !Sub '${ProjectName}-pg'
+      Engine: postgres
+      EngineVersion: '16'
+      DBInstanceClass: !Ref DbInstanceClass
+      AllocatedStorage: 20
+      StorageType: gp3
+      StorageEncrypted: true
+      DBName: !Ref DbName
+      MasterUsername: !Sub '{{resolve:secretsmanager:${DbSecret}:SecretString:username}}'
+      # Referencia dinámica a Secrets Manager, no es un valor en claro.
+      MasterUserPassword: !Sub '{{resolve:secretsmanager:${DbSecret}:SecretString:password}}' # ggignore
+      VPCSecurityGroups:
+        - Fn::ImportValue: !Sub '${ProjectName}-RdsSecurityGroupId'
+      DBSubnetGroupName: !Ref DbSubnetGroup
+      PubliclyAccessible: false
+      BackupRetentionPeriod: 1
+      PreferredBackupWindow: '07:00-08:00'
+      PreferredMaintenanceWindow: 'sun:08:00-sun:09:00'
+      DeletionProtection: false
+
+Outputs:
+  DbEndpoint:
+    Value: !GetAtt DbInstance.Endpoint.Address
+    Export:
+      Name: !Sub '${ProjectName}-DbEndpoint'
+  DbPort:
+    Value: !GetAtt DbInstance.Endpoint.Port
+    Export:
+      Name: !Sub '${ProjectName}-DbPort'
+  DbNameOut:
+    Value: !Ref DbName
+    Export:
+      Name: !Sub '${ProjectName}-DbName'
+  DbSecretArn:
+    Value: !Ref DbSecret
+    Export:
+      Name: !Sub '${ProjectName}-DbSecretArn'

@@ -71,3 +71,7 @@ dist/
 
 # Guía genérica que escribe Prisma al iniciar. El contrato del proyecto es src/prisma/contract.prisma.
 prisma-8.md
+
+# Infra local
+infra/outputs.env
+infra/.github-role-arn
