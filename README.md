@@ -43,6 +43,24 @@ flowchart LR
 
 El prefijo de la API es `/api`. Health queda fuera de ese prefijo para poder usarlo como sonda.
 
+### Diagramas
+
+Los diagramas viven en [`docs/diagramas/`](docs/diagramas/). Cada uno tiene un HTML autocontenido (abre sin red) y un PNG en tema claro y oscuro.
+
+**Infraestructura en AWS y CI/CD** ([HTML](docs/diagramas/infraestructura-aws.html)). Un solo CloudFront sirve la SPA y envía `/api/*` al ALB, que solo acepta tráfico de CloudFront. El API corre en Fargate, lee sus llaves de Secrets Manager y habla con RDS en subredes privadas. GitHub Actions publica la SPA en S3 y la imagen del API en ECR con un rol OIDC.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagramas/infraestructura-aws-dark.png">
+  <img alt="Infraestructura en AWS: CloudFront, ALB, Fargate, RDS, S3, ECR, Secrets Manager y CI/CD con GitHub Actions" src="docs/diagramas/infraestructura-aws.png">
+</picture>
+
+**Flujo de pago** ([HTML](docs/diagramas/flujo-de-pago.html)). El navegador tokeniza la tarjeta directo en la pasarela, así el número nunca llega al API. El cobro reserva stock (`HELD`) y queda `PENDING`. El webhook firmado, o el conciliador cada minuto, liquida el pago: si queda aprobado, descuenta stock y crea la entrega `ASIGNADA`. El conciliador también libera las reservas vencidas.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/diagramas/flujo-de-pago-dark.png">
+  <img alt="Flujo de pago: tokenización, cobro con Idempotency-Key, webhook firmado, conciliador y PostgreSQL" src="docs/diagramas/flujo-de-pago.png">
+</picture>
+
 ## Cómo iniciar
 
 Requisito: Node.js `>=22.23.4`. El proyecto es ESM.
@@ -98,7 +116,7 @@ El pre-commit regenera el grafo compuesto, corre Prettier y ESLint sobre lo que 
 
 ## Despliegue en AWS
 
-Todo corre en `us-east-1` y se describe en [`infra/`](infra/README.md): S3 + CloudFront para la SPA y las fotos, ECS Fargate + ALB para el API y RDS PostgreSQL 16.
+Todo corre en `us-east-1` y se describe en [`infra/`](infra/README.md): S3 + CloudFront para la SPA y las fotos, ECS Fargate + ALB para el API y RDS PostgreSQL 16. El [diagrama de infraestructura](docs/diagramas/infraestructura-aws.png) muestra cómo se conectan.
 
 | Recurso            | URL                                                 |
 | ------------------ | --------------------------------------------------- |
