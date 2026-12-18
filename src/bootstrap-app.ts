@@ -1,4 +1,6 @@
+import { join } from 'node:path';
 import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { HttpExceptionFilter } from './common/http/http-exception.filter.js';
 import { requestIdMiddleware } from './common/http/request-id.middleware.js';
 import { setupSwagger } from './infrastructure/swagger/swagger.js';
@@ -15,6 +17,7 @@ export function resolveAllowedOrigins(): string[] {
 }
 
 export function setupApp(app: INestApplication): void {
+  serveMedia(app);
   app.enableShutdownHooks();
   app.use(requestIdMiddleware);
   app.enableCors({
@@ -41,6 +44,11 @@ export function setupApp(app: INestApplication): void {
   );
   app.useGlobalFilters(new HttpExceptionFilter());
   setupSwagger(app);
+}
+
+export function serveMedia(app: INestApplication): void {
+  const expressApp = app as NestExpressApplication;
+  expressApp.useStaticAssets(join(process.cwd(), 'public', 'media'), { prefix: '/media' });
 }
 
 export async function listen(app: INestApplication): Promise<void> {

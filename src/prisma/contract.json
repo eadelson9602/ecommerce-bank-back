@@ -884,6 +884,13 @@
                   "kind": "scalar"
                 }
               },
+              "imageAvifSrcSet": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "imageHeight": {
                 "nullable": false,
                 "type": {
@@ -1010,6 +1017,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "imageAvifSrcSet": {
+                  "column": "imageAvifSrcSet"
                 },
                 "imageHeight": {
                   "column": "imageHeight"
@@ -1858,6 +1868,11 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "imageAvifSrcSet": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
                 "imageHeight": {
                   "codecId": "pg/int4@1",
                   "dataType": "pg/int4",
@@ -2121,7 +2136,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "bdbaffd6a5ef1c11101c1894abc486b5748c861ccd1bf286dc58953cb350c293"
+    "storageHash": "39d799588076ddc0c79ba63a9435562fa2c7541050823bcab5fe39b7f8778861"
   },
   "execution": {
     "executionHash": "7ebd09c56c7bff3688e8087b23305d758db3817cb9abc5b3a7146c9c4cda1f94",

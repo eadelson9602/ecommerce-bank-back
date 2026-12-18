@@ -27,6 +27,13 @@ describe('grafo de conocimiento del checkout', () => {
     expect(attribute(graph, 'rule.free-shipping', 'thresholdInCents')).toBe(18_000_000);
   });
 
+  it('fija la caché del catálogo y el tamaño de las fotos', () => {
+    expect(attribute(graph, 'rule.catalog-cache', 'ttlSeconds')).toBe(30);
+    expect(attribute(graph, 'rule.image-variants', 'small')).toBe(480);
+    expect(attribute(graph, 'rule.image-variants', 'medium')).toBe(768);
+    expect(attribute(graph, 'rule.image-variants', 'large')).toBe(1200);
+  });
+
   it('acota la cantidad y la reserva', () => {
     expect(attribute(graph, 'rule.quantity', 'min')).toBe(1);
     expect(attribute(graph, 'rule.quantity', 'max')).toBe(10);

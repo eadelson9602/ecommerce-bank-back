@@ -40,6 +40,12 @@ const rules: GraphNode[] = [
   node('rule.payment-voided', 'rule', 'Pago anulado'),
   node('rule.payment-error', 'rule', 'Pago con error'),
   node('rule.no-card-data', 'rule', 'Sin datos de tarjeta', { storesPan: false, storesCvv: false }),
+  node('rule.catalog-cache', 'rule', 'Caché del catálogo', { ttlSeconds: 30 }),
+  node('rule.image-variants', 'rule', 'Variantes de imagen', {
+    small: 480,
+    medium: 768,
+    large: 1200,
+  }),
 ];
 
 const features: GraphNode[] = [
@@ -93,6 +99,8 @@ const constraints: GraphEdge[] = [
   edge('rule.payment-pending', 'rule.payment-error', 'transitions-to'),
   edge('rule.payment-approved', 'entity.delivery', 'creates'),
   edge('rule.no-card-data', 'integration.card-gateway', 'constrains'),
+  edge('rule.catalog-cache', 'entity.product', 'caches'),
+  edge('rule.image-variants', 'entity.product', 'renders'),
 ];
 
 const sequence: GraphEdge[] = [

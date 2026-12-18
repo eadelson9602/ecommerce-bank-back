@@ -1,0 +1,50 @@
+[
+  {
+    "name": "Café de origen",
+    "description": "Grano tostado medio, con notas de cacao y panela. Bolsa de 250 g.",
+    "priceInCents": 1850000,
+    "onHand": 12,
+    "reserved": 2,
+    "imageSrc": "/media/36ed0651c10a339d.webp",
+    "imageSrcSet": "/media/36b60395991cc648.webp 480w, /media/36ed0651c10a339d.webp 768w, /media/9a3fbf4250f66f1e.webp 1200w",
+    "imageAvifSrcSet": "/media/fe2a3561921d04f9.avif 480w, /media/94b4178390d3e45c.avif 768w, /media/281243a71c4c659a.avif 1200w",
+    "imageWidth": 1200,
+    "imageHeight": 900
+  },
+  {
+    "name": "Taza de cerámica",
+    "description": "Taza de 300 ml con esmalte mate. Apta para café y lavavajillas.",
+    "priceInCents": 4200000,
+    "onHand": 8,
+    "reserved": 7,
+    "imageSrc": "/media/338cb96a94234345.webp",
+    "imageSrcSet": "/media/9dd740091094cc7a.webp 480w, /media/338cb96a94234345.webp 768w, /media/fbd107e7c55db104.webp 1200w",
+    "imageAvifSrcSet": "/media/a099ea4a6fa73f70.avif 480w, /media/59d0e95f228bac1b.avif 768w, /media/3918abc51223ddc4.avif 1200w",
+    "imageWidth": 1200,
+    "imageHeight": 900
+  },
+  {
+    "name": "Prensa francesa",
+    "description": "Vidrio y acero para 600 ml. El émbolo separa el grano del café.",
+    "priceInCents": 9600000,
+    "onHand": 5,
+    "reserved": 1,
+    "imageSrc": "/media/3f7117f57d228244.webp",
+    "imageSrcSet": "/media/e1b53cd42e4a9fae.webp 480w, /media/3f7117f57d228244.webp 768w, /media/f9cfd268e08c3cd4.webp 1200w",
+    "imageAvifSrcSet": "/media/045292d6bd6323c8.avif 480w, /media/dead22f43264f449.avif 768w, /media/7f6702449922b785.avif 1200w",
+    "imageWidth": 1200,
+    "imageHeight": 900
+  },
+  {
+    "name": "Molino manual",
+    "description": "Muelas de acero para moler en casa. Ajuste de fino a grueso.",
+    "priceInCents": 12800000,
+    "onHand": 3,
+    "reserved": 3,
+    "imageSrc": "/media/06a28cc0911cc22a.webp",
+    "imageSrcSet": "/media/d073aedfe8df4221.webp 480w, /media/06a28cc0911cc22a.webp 768w, /media/5d094e1bf459c12b.webp 1200w",
+    "imageAvifSrcSet": "/media/40883b91aa1f7152.avif 480w, /media/28f1bb6c79b50236.avif 768w, /media/91a9da7004b552fb.avif 1200w",
+    "imageWidth": 1200,
+    "imageHeight": 900
+  }
+]

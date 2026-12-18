@@ -1,1 +1,2 @@
 export const PRODUCT_REPOSITORY = Symbol('PRODUCT_REPOSITORY');
+export const CATALOG_DATABASE = Symbol('CATALOG_DATABASE');

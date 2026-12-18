@@ -23,6 +23,7 @@ COPY --from=build /app/src/prisma ./src/prisma
 COPY --from=build /app/migrations ./migrations
 COPY --from=build /app/prisma.config.ts ./prisma.config.ts
 COPY --from=build /app/package.json ./package.json
+COPY --from=build /app/public ./public
 
 EXPOSE 3001
 
