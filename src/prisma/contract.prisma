@@ -59,6 +59,16 @@ model Customer {
   passwordHash String
   createdAt    temporal.CreatedAt
   sessions     CheckoutSession[]
+  authSessions CustomerSession[]
+}
+
+model CustomerSession {
+  id         Uuid     @id @onCreate(uuid(7))
+  tokenHash  String   @unique
+  customerId Uuid
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  expiresAt  DateTime
+  createdAt  temporal.CreatedAt
 }
 
 model CheckoutSession {

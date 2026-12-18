@@ -3,3 +3,8 @@ export type Customer = {
   email: string;
   passwordHash: string;
 };
+
+export type CustomerProfile = {
+  id: string;
+  email: string;
+};

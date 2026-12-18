@@ -44,6 +44,26 @@ describe('PrismaCheckoutSessionRepository', () => {
     await expect(repository.removeLine(created.id, 'p1')).resolves.toBe('LINE_NOT_FOUND');
     await expect(repository.upsertLine('no-esta', 'p1', 1)).resolves.toBe('CHECKOUT_NOT_FOUND');
     await expect(repository.findById('no-esta')).resolves.toBeNull();
+    const contact = await repository.saveContact(created.id, {
+      guestEmail: 'ada@example.com',
+      addressLine: 'Calle 1',
+      city: 'Bogotá',
+      region: 'Cundinamarca',
+    });
+    expect(contact).toEqual(
+      expect.objectContaining({ guestEmail: 'ada@example.com', city: 'Bogotá' }),
+    );
+    await expect(repository.linkCustomer(created.id, 'c1', 'ada@example.com')).resolves.toEqual(
+      expect.objectContaining({ customerId: 'c1' }),
+    );
+    await expect(
+      repository.saveContact('no-esta', {
+        guestEmail: 'ada@example.com',
+        addressLine: 'Calle 1',
+        city: 'Bogotá',
+        region: 'Cundinamarca',
+      }),
+    ).resolves.toBe('CHECKOUT_NOT_FOUND');
   });
 
   it('exige la url de la base', async () => {
@@ -55,7 +75,16 @@ describe('PrismaCheckoutSessionRepository', () => {
 });
 
 function memory(): CheckoutDatabase {
-  const sessions = new Set<string>();
+  const sessions = new Map<
+    string,
+    {
+      guestEmail: string | null;
+      addressLine: string | null;
+      city: string | null;
+      region: string | null;
+      customerId: string | null;
+    }
+  >();
   const lines: { id: string; sessionId: string; productId: string; quantity: number }[] = [];
   let sequence = 0;
   const product = {
@@ -75,17 +104,28 @@ function memory(): CheckoutDatabase {
         CheckoutSession: {
           create() {
             const id = `s${sequence++}`;
-            sessions.add(id);
+            sessions.set(id, emptyContact());
             return Promise.resolve({ id });
+          },
+          where({ id }) {
+            return {
+              update(data: Record<string, string | null>) {
+                const current = sessions.get(id);
+                if (current) sessions.set(id, { ...current, ...data });
+                return Promise.resolve(undefined);
+              },
+            };
           },
           include(_relation: string, refine?: (child: object) => unknown) {
             refine?.(this);
             return this;
           },
           first({ id }) {
-            if (!sessions.has(id)) return Promise.resolve(null);
+            const session = sessions.get(id);
+            if (!session) return Promise.resolve(null);
             return Promise.resolve({
               id,
+              ...session,
               lines: lines
                 .filter((line) => line.sessionId === id)
                 .map((line) => ({ ...line, product })),
@@ -93,6 +133,9 @@ function memory(): CheckoutDatabase {
           },
         },
         Product: {
+          where() {
+            return { update: () => Promise.resolve(undefined) };
+          },
           include(_relation: string, refine?: (child: object) => unknown) {
             refine?.(this);
             return this;
@@ -127,6 +170,16 @@ function memory(): CheckoutDatabase {
         },
       },
     },
+  };
+}
+
+function emptyContact() {
+  return {
+    guestEmail: null,
+    addressLine: null,
+    city: null,
+    region: null,
+    customerId: null,
   };
 }
 

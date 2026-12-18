@@ -38,5 +38,7 @@ function repository(found: CheckoutSession): CheckoutSessionRepositoryPort {
     upsertLine: () => Promise.resolve(found),
     updateLine: () => Promise.resolve(found),
     removeLine: () => Promise.resolve('LINE_NOT_FOUND'),
+    saveContact: () => Promise.resolve(found),
+    linkCustomer: () => Promise.resolve(found),
   };
 }

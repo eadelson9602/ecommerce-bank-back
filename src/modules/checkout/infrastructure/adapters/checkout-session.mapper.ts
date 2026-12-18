@@ -19,6 +19,11 @@ export type CheckoutLineRecord = {
 export type CheckoutSessionRecord = {
   id: unknown;
   lines: readonly CheckoutLineRecord[];
+  guestEmail?: string | null;
+  addressLine?: string | null;
+  city?: string | null;
+  region?: string | null;
+  customerId?: unknown;
 };
 
 export function toCheckoutSession(row: CheckoutSessionRecord, assetBase: string): CheckoutSession {
@@ -30,11 +35,25 @@ export function toCheckoutSession(row: CheckoutSessionRecord, assetBase: string)
       (sum, line) => sum + line.unitPriceInCents * line.quantity,
       0,
     ),
+    guestEmail: row.guestEmail ?? null,
+    addressLine: row.addressLine ?? null,
+    city: row.city ?? null,
+    region: row.region ?? null,
+    customerId: typeof row.customerId === 'string' ? row.customerId : null,
   };
 }
 
 export function emptyCheckoutSession(id: string): CheckoutSession {
-  return { id, lines: [], productSubtotalInCents: 0 };
+  return {
+    id,
+    lines: [],
+    productSubtotalInCents: 0,
+    guestEmail: null,
+    addressLine: null,
+    city: null,
+    region: null,
+    customerId: null,
+  };
 }
 
 function toLine(line: CheckoutLineRecord, assetBase: string): CheckoutLine {
