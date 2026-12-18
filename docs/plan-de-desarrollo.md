@@ -16,7 +16,7 @@ El primer commit de `main` es la base. Cada feature sale de ese `main` actualiza
 - Errores con formato único (`statusCode`, `error`, `message`, `timestamp`, `path`, `requestId`).
 - Los casos de uso de stock y pago devuelven un `Result`. El controlador lo traduce a excepciones HTTP.
 - Frontend con `ssr: false`. Módulos Vuex: `catalog`, `checkout` y `session`. Sin persistir el estado en el navegador.
-- La prueba exige Jest y más del 80 % de cobertura en frontend y backend. El scaffold del API trae Vitest: en F1 el runner pasa a Jest.
+- El runner del API es Jest. `npm run test:cov` falla si líneas, sentencias, funciones o ramas no superan el 80 %.
 - Idioma de la UI: español e inglés. Español por defecto.
 
 ## Grafo de conocimiento

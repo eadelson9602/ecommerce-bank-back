@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { Test } from '@nestjs/testing';
 import { GetCheckoutSessionUseCase } from './application/use-cases/get-checkout-session.use-case.js';
 import { CheckoutModule } from './checkout.module.js';

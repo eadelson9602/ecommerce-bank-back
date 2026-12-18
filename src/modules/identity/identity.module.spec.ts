@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { Test } from '@nestjs/testing';
 import { FindCustomerByEmailUseCase } from './application/use-cases/find-customer-by-email.use-case.js';
 import { IdentityModule } from './identity.module.js';

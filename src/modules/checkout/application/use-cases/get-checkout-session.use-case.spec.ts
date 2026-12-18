@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { GetCheckoutSessionUseCase } from './get-checkout-session.use-case.js';
 import type { CheckoutSessionRepositoryPort } from '../../domain/ports/checkout-session.repository.port.js';
 

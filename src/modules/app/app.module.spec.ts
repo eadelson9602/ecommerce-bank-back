@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { Test } from '@nestjs/testing';
 import { HealthController } from '../../infrastructure/health/health.controller.js';
 import { AppModule } from './app.module.js';

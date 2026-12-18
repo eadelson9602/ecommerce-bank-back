@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { Test } from '@nestjs/testing';
 import { CatalogModule } from './catalog.module.js';
 import { ListProductsUseCase } from './application/use-cases/list-products.use-case.js';

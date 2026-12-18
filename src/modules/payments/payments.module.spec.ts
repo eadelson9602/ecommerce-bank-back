@@ -1,3 +1,5 @@
+import { describe, expect, it } from '@jest/globals';
+
 import { Test } from '@nestjs/testing';
 import { GetPaymentAcceptanceUseCase } from './application/use-cases/get-payment-acceptance.use-case.js';
 import { PaymentsModule } from './payments.module.js';
