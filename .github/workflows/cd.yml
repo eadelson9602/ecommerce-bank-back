@@ -11,16 +11,20 @@ concurrency:
 
 permissions:
   contents: read
+  id-token: write
   packages: write
 
 env:
+  AWS_REGION: us-east-1
   IMAGE_NAME: ghcr.io/${{ github.repository }}
 
 jobs:
   publish:
-    name: Publicar imagen en GHCR
+    name: Publicar imagen y desplegar ECS
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
+    env:
+      AWS_ENABLED: ${{ secrets.AWS_ROLE_ARN != '' && vars.ECR_URI != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -29,7 +33,9 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ${{ env.IMAGE_NAME }}
+          images: |
+            ${{ env.IMAGE_NAME }}
+            ${{ vars.ECR_URI || env.IMAGE_NAME }}
           tags: |
             type=sha,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
@@ -44,6 +50,17 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Configurar AWS
+        if: env.AWS_ENABLED == 'true'
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login ECR
+        if: env.AWS_ENABLED == 'true'
+        uses: aws-actions/amazon-ecr-login@v2
+
       - name: Build y push
         uses: docker/build-push-action@v6
         with:
@@ -54,9 +71,15 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Listo para desplegar
+      - name: Forzar deploy ECS
+        if: env.AWS_ENABLED == 'true' && vars.ECS_CLUSTER != '' && vars.ECS_SERVICE != ''
+        run: |
+          aws ecs update-service \
+            --cluster "${{ vars.ECS_CLUSTER }}" \
+            --service "${{ vars.ECS_SERVICE }}" \
+            --force-new-deployment
+
+      - name: Listo
         run: |
           echo "Imagen publicada: ${{ env.IMAGE_NAME }}"
-          echo "Configura en el host: DATABASE_URL, CORS_ALLOWED_ORIGINS, ASSET_BASE_URL"
-          echo "y las llaves CARD_GATEWAY_* del sandbox."
-          echo "Ejemplo: docker pull ${{ env.IMAGE_NAME }}:latest"
+          echo "Si ECR/ECS están configurados, también se actualizó el servicio."

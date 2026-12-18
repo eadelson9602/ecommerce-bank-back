@@ -1,6 +1,6 @@
 # Ecommerce Bank API
 
-API del checkout: catálogo, carrito, correo y dirección del comprador, pago con tarjeta en sandbox y entregas. El frontend vive en el repo `ecommerce-bank`. La compra no pide cuenta.
+API del checkout: catálogo, carrito, correo y dirección del comprador, pago con tarjeta en sandbox y entregas. El frontend (Vue 3 + Vite) vive en el repo [`ecommerce-bank`](https://github.com/eadelson9602/ecommerce-bank). La compra no pide cuenta.
 
 El plan de features está en [`docs/plan-de-desarrollo.md`](docs/plan-de-desarrollo.md).
 
@@ -96,6 +96,32 @@ npm run start:prod  # después de build
 
 El pre-commit regenera el grafo compuesto, corre Prettier y ESLint sobre lo que esté en el stage y después las pruebas unitarias. El formato es el de la API de referencia: comillas simples, punto y coma, coma final, ancho 100 y fin de línea LF.
 
+## Despliegue en AWS
+
+Todo corre en `us-east-1` y se describe en [`infra/`](infra/README.md): S3 + CloudFront para la SPA y las fotos, ECS Fargate + ALB para el API y RDS PostgreSQL 16.
+
+| Recurso            | URL                                                 |
+| ------------------ | --------------------------------------------------- |
+| Tienda (SPA)       | https://d9j4oa0m8uqzt.cloudfront.net                |
+| API y Swagger      | https://d9j4oa0m8uqzt.cloudfront.net/api/docs       |
+| Catálogo (humo)    | https://d9j4oa0m8uqzt.cloudfront.net/api/products   |
+| Fotos del catálogo | https://d1q15i3kicin31.cloudfront.net/media/        |
+| Repo API           | https://github.com/eadelson9602/ecommerce-bank-back |
+| Repo SPA           | https://github.com/eadelson9602/ecommerce-bank      |
+
+La SPA y el API comparten origen: CloudFront envía `/api/*` al ALB. Así la cookie `checkout_session` (`HttpOnly`, `Secure`, `SameSite=Lax`) viaja sin CORS. Las llaves de la pasarela viven en AWS Secrets Manager (`ecommerce-bank/api-env`), no en el repo. El webhook de la pasarela apunta a `https://d9j4oa0m8uqzt.cloudfront.net/api/webhooks/card-events`.
+
+Acceso a AWS por SSO con el profile `administrator`:
+
+```bash
+aws sso login --profile administrator
+export AWS_PROFILE=administrator
+./infra/deploy.sh      # stacks + imagen amd64 en ECR + ECS
+./infra/seed-ecs.sh    # siembra el catálogo desde una tarea dentro de la VPC
+./infra/sync-media.sh  # fotos a S3
+./infra/sync-spa.sh    # genera y publica la SPA
+```
+
 ## Modelo de datos
 
 El contrato está en `src/prisma/contract.prisma`. Los montos se guardan en centavos de COP.
@@ -133,13 +159,18 @@ El urbano y el nacional salen en 0 si el subtotal de productos es de al menos 18
 | Funciones  |   97,93 % |
 | Líneas     |   98,63 % |
 
-## Documentación y despliegue
+## Documentación
 
-Swagger local: [http://localhost:3001/api/docs](http://localhost:3001/api/docs). OpenAPI: [http://localhost:3001/api/docs-json](http://localhost:3001/api/docs-json).
+Swagger público: [https://d9j4oa0m8uqzt.cloudfront.net/api/docs](https://d9j4oa0m8uqzt.cloudfront.net/api/docs). El documento OpenAPI está en `/api/docs-json`. En local: [http://localhost:3001/api/docs](http://localhost:3001/api/docs).
 
-La tienda local es [http://localhost:3000](http://localhost:3000). Los dos repos están en disco y todavía no tienen remoto. No hay URL pública de la app ni de la API. El despliegue con HTTPS queda pendiente: hace falta publicar los repos, y esta pasada no crea commits.
+Las llaves de la pasarela solo viven en el entorno (variables `CARD_GATEWAY_*`). En producción están en AWS Secrets Manager.
 
-Las llaves privadas de la pasarela solo viven en el entorno (`CARD_GATEWAY_BASE_URL`, `CARD_GATEWAY_PUBLIC_KEY`, `CARD_GATEWAY_PRIVATE_KEY`, `CARD_GATEWAY_INTEGRITY_SECRET`, `CARD_GATEWAY_EVENTS_SECRET`). El navegador solo recibe la llave pública.
+## Decisiones de diseño
+
+- **Reserva y cobro en un solo paso.** `POST /api/checkout-sessions/current/payments` reserva el stock y crea el cobro en estado `PENDING` dentro de una transacción de base de datos, y luego llama a la pasarela. Si la pasarela falla, libera la reserva. Con la cabecera `Idempotency-Key`, reenviar la misma petición no cobra dos veces. El estado final llega por consulta (`/api/transactions/:reference`) y por el webhook firmado.
+- **Sin datos de pago en el servidor.** La tarjeta la tokeniza el navegador directamente con la pasarela. El API solo recibe el token de un solo uso y el token de aceptación; rechaza cualquier valor con forma de número de tarjeta.
+- **El estado del comprador vive en el API.** Carrito, contacto y entrega se guardan en la sesión de checkout (cookie `HttpOnly`), no en `localStorage`. Así sobreviven a un refresh sin exponer datos al JavaScript de la página.
+- **Cabeceras de seguridad.** El API manda HSTS, `nosniff` y `Referrer-Policy`. La SPA las recibe de CloudFront (HSTS, CSP, `X-Frame-Options`, `Permissions-Policy`, COOP), definidas en `infra/spa-cdn.yaml`.
 
 ## Consideraciones
 

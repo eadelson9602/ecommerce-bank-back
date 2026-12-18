@@ -194,6 +194,8 @@ Cierra la rúbrica.
 - README con modelo de datos, reglas de tarifas, enlace de Swagger o colección de Postman, y enlaces del deploy.
 - SPA y API en AWS, servidas por HTTPS, de modo que los headers de F8 apliquen en el ambiente público. Imágenes del seed en S3 + CloudFront. El webhook apunta a la URL pública. Las llaves privadas solo en el entorno.
 
+Infra en `infra/` (CloudFormation): SPA y media en S3 + CloudFront, API en ECS Fargate + ALB, RDS PostgreSQL 16. CloudFront de la SPA sirve `/api/*` en el mismo origen.
+
 **Listo cuando** el README tiene los enlaces del repo, de la documentación del API y de la app desplegada, y un pago de sandbox mueve el stock en ese ambiente.
 
 ## F11. Preparación CI/CD (GitHub Actions)
