@@ -23,9 +23,14 @@ export type ReserveCharge = {
   lines: readonly { productId: string; quantity: number }[];
 };
 
+export type SessionPayment = CheckoutPayment & {
+  productId: string | null;
+};
+
 export interface ChargeRepositoryPort {
   findByIdempotencyKey(key: string): Promise<CheckoutPayment | null>;
   findByReference(reference: string, sessionId: string): Promise<CheckoutPayment | null>;
+  findLatestBySession?(sessionId: string): Promise<SessionPayment | null>;
   reserve(input: ReserveCharge): Promise<CheckoutPayment | 'OUT_OF_STOCK' | 'CHECKOUT_NOT_FOUND'>;
   attach(reference: string, gatewayTransactionId: string): Promise<void>;
   release(reference: string): Promise<void>;

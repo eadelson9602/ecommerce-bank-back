@@ -9,6 +9,7 @@ import type { GatewayTransaction } from '../../domain/models/gateway-transaction
 import type {
   ChargeRepositoryPort,
   CheckoutPayment,
+  SessionPayment,
 } from '../../domain/ports/charge.repository.port.js';
 import type { CardGatewayPort } from '../../domain/ports/card-gateway.port.js';
 import { CARD_GATEWAY, CHARGE_REPOSITORY } from '../../domain/payments.tokens.js';
@@ -65,6 +66,14 @@ export class ChargeCheckoutUseCase {
     const payment = await this.charges.findByReference(reference, sessionId);
     if (!payment) return Result.fail('CHECKOUT_NOT_FOUND');
     return Result.ok(await this.refresh(payment));
+  }
+
+  async readLatest(sessionId: string | undefined): Promise<Result<SessionPayment | null, never>> {
+    if (!sessionId || !this.charges.findLatestBySession) return Result.ok(null);
+    const payment = await this.charges.findLatestBySession(sessionId);
+    if (!payment) return Result.ok(null);
+    const refreshed = await this.refresh(payment);
+    return Result.ok({ ...refreshed, productId: payment.productId });
   }
 
   private async charge(

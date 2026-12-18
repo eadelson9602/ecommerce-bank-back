@@ -106,6 +106,41 @@ describe('CheckoutPaymentsController', () => {
   });
 });
 
+describe('CheckoutPaymentsController.latest', () => {
+  it('recupera la última transacción de la sesión o null si aún no hay cobro', async () => {
+    const request = { headers: { cookie: 'checkout_session=s1' } } as Request;
+    const paid = await build({
+      readLatest: () =>
+        Promise.resolve({
+          ok: true as const,
+          value: {
+            reference: 'ref-1',
+            status: 'APPROVED' as const,
+            amountInCents: 1000,
+            gatewayTransactionId: 'gw-1',
+            threeDsHtml: null,
+            productId: 'p1',
+          },
+        }),
+    });
+    await expect(paid.latest(request)).resolves.toEqual({
+      payment: {
+        reference: 'ref-1',
+        status: 'APPROVED',
+        amountInCents: 1000,
+        threeDsHtml: null,
+        trackingToken: null,
+        productId: 'p1',
+      },
+    });
+
+    const emptyLatest = await build({
+      readLatest: () => Promise.resolve({ ok: true as const, value: null }),
+    });
+    await expect(emptyLatest.latest(request)).resolves.toEqual({ payment: null });
+  });
+});
+
 function body() {
   return { cardToken: 'tok_test', acceptanceToken: 'acc_test' };
 }

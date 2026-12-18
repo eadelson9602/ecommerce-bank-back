@@ -1,5 +1,5 @@
 import { describe, expect, it, jest } from '@jest/globals';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, NotFoundException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import type { Request, Response } from 'express';
 import { ChangeCheckoutLineUseCase } from '../../application/use-cases/change-checkout-line.use-case.js';
@@ -63,6 +63,15 @@ describe('CheckoutSessionsController', () => {
     });
     await expect(missing.update(request, 'p1', { quantity: 2 })).rejects.toBeInstanceOf(
       NotFoundException,
+    );
+
+    const outOfStock = await controllerWith({
+      create: () => Promise.resolve({ ok: true as const, value: session }),
+      get: () => Promise.resolve({ ok: true as const, value: session }),
+      change: () => Promise.resolve({ ok: false as const, error: 'OUT_OF_STOCK' as const }),
+    });
+    await expect(outOfStock.add(request, { productId: 'p1', quantity: 5 })).rejects.toBeInstanceOf(
+      ConflictException,
     );
   });
 });

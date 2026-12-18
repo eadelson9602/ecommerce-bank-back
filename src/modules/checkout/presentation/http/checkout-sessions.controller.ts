@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Body,
+  ConflictException,
   Controller,
   Delete,
   Get,
@@ -115,6 +116,9 @@ export class CheckoutSessionsController {
     if (result.ok) return result.value;
     if (result.error === 'QUANTITY_OUT_OF_RANGE') {
       throw new BadRequestException('La cantidad debe estar entre 1 y 10');
+    }
+    if (result.error === 'OUT_OF_STOCK') {
+      throw new ConflictException('No hay stock suficiente para este producto');
     }
     if (result.error === 'PRODUCT_NOT_FOUND') throw new NotFoundException('Producto no encontrado');
     throw new NotFoundException('Sesión de checkout no encontrada');

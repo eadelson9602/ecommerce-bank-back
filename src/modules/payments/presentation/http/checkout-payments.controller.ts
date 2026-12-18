@@ -32,11 +32,30 @@ type PaymentView = {
   trackingToken: string | null;
 };
 
+type SessionPaymentView = {
+  payment: (PaymentView & { productId: string | null }) | null;
+};
+
 @ApiTags('checkout-sessions')
 @ApiCookieAuth(CHECKOUT_COOKIE)
 @Controller()
 export class CheckoutPaymentsController {
   constructor(private readonly charges: ChargeCheckoutUseCase) {}
+
+  @Get('checkout-sessions/current/payment')
+  @ApiOperation({ summary: 'Consultar la transacción más reciente de la sesión actual' })
+  async latest(@Req() request: Request): Promise<SessionPaymentView> {
+    const result = await this.charges.readLatest(
+      readCookie(request.headers.cookie, CHECKOUT_COOKIE),
+    );
+    if (!result.ok || !result.value) return { payment: null };
+    return {
+      payment: {
+        ...view(result.value),
+        productId: result.value.productId,
+      },
+    };
+  }
 
   @Post('checkout-sessions/current/payments')
   @HttpCode(200)

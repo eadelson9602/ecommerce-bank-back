@@ -9,5 +9,9 @@ export type Delivery = {
   id: string;
   reference: string;
   status: DeliveryStatus;
+  addressLine: string | null;
+  city: string | null;
+  region: string | null;
+  shippingMethod: string | null;
   lines: readonly DeliveryLine[];
 };

@@ -15,6 +15,10 @@ describe('PrismaCustomerRepository', () => {
     const created = await repository.create({ email: 'ada@example.com', passwordHash: 'hash' });
     if (typeof created === 'string') throw new Error(created);
 
+    await expect(repository.upsertGuest('ada@example.com')).resolves.toEqual(created);
+    await expect(repository.upsertGuest('guest@example.com')).resolves.toMatchObject({
+      email: 'guest@example.com',
+    });
     await expect(repository.findByEmail('ada@example.com')).resolves.toEqual(created);
     await expect(
       repository.create({ email: 'ada@example.com', passwordHash: 'hash' }),

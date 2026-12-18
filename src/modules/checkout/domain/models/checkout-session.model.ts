@@ -15,6 +15,7 @@ export type CheckoutContact = {
   addressLine: string;
   city: string;
   region: string;
+  customerId?: string | null;
 };
 
 export type CheckoutSession = {
@@ -29,4 +30,5 @@ export type CheckoutSession = {
   shippingMethod: ShippingMethod | null;
 };
 
-export type CheckoutLineError = 'CHECKOUT_NOT_FOUND' | 'PRODUCT_NOT_FOUND' | 'LINE_NOT_FOUND';
+export type CheckoutLineError =
+  'CHECKOUT_NOT_FOUND' | 'PRODUCT_NOT_FOUND' | 'LINE_NOT_FOUND' | 'OUT_OF_STOCK';

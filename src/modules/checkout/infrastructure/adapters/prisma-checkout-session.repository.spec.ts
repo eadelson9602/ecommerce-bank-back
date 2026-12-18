@@ -34,6 +34,8 @@ describe('PrismaCheckoutSessionRepository', () => {
 
     const updated = await repository.updateLine(created.id, 'p1', 3);
     expect(updated).toEqual(expect.objectContaining({ productSubtotalInCents: 5_550_000 }));
+    await expect(repository.upsertLine(created.id, 'p1', 99)).resolves.toBe('OUT_OF_STOCK');
+    await expect(repository.updateLine(created.id, 'p1', 99)).resolves.toBe('OUT_OF_STOCK');
     await expect(repository.upsertLine(created.id, 'ausente', 1)).resolves.toBe(
       'PRODUCT_NOT_FOUND',
     );

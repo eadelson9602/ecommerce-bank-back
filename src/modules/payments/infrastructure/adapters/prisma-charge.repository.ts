@@ -4,6 +4,7 @@ import type {
   ChargeRepositoryPort,
   CheckoutPayment,
   ReserveCharge,
+  SessionPayment,
   TrackedPayment,
 } from '../../domain/ports/charge.repository.port.js';
 import { newTrackingToken } from '../../domain/tracking-token.js';
@@ -62,6 +63,7 @@ interface PaymentQuery {
 interface RowQuery<T> {
   where(query: Record<string, string>): {
     first(): Promise<T | null>;
+    all?(): Promise<T[]>;
     update(data: Record<string, string>): Promise<unknown>;
   };
 }
@@ -127,6 +129,15 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
   findByReference(reference: string, sessionId: string): Promise<CheckoutPayment | null> {
     this.ready();
     return this.findPayment({ reference, sessionId });
+  }
+
+  async findLatestBySession(sessionId: string): Promise<SessionPayment | null> {
+    this.ready();
+    const rows = await this.client.orm.public.Payment.where({ sessionId }).all();
+    const latest = [...rows].sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
+    if (!latest) return null;
+    const productId = await this.firstReservedProduct(sessionId);
+    return { ...this.toPayment(latest), productId };
   }
 
   async reserve(
@@ -333,6 +344,18 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
   private async findPayment(query: Record<string, string>): Promise<CheckoutPayment | null> {
     const row = await this.client.orm.public.Payment.where(query).first();
     return row ? this.toPayment(row) : null;
+  }
+
+  private async firstReservedProduct(sessionId: string): Promise<string | null> {
+    const query = this.client.orm.public.StockReservation.where({ sessionId });
+    const rows = query.all ? await query.all() : [];
+    const latest = [...rows].sort((a, b) => String(b.id).localeCompare(String(a.id)))[0];
+    const target = latest ?? (await query.first());
+    if (!target) return null;
+    const lines = await this.client.orm.public.StockReservationLine.where({
+      reservationId: String(target.id),
+    }).all();
+    return lines[0]?.productId ? String(lines[0].productId) : null;
   }
 
   private toPayment(row: PaymentRow): CheckoutPayment {
