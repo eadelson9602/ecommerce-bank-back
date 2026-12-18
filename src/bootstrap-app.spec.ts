@@ -42,6 +42,7 @@ jest.unstable_mockModule('@nestjs/swagger', () => ({
 const { ApiErrorResponseDto } = await import('./common/errors/api-error.response.js');
 const { SwaggerModule } = await import('@nestjs/swagger');
 const { listen, resolveAllowedOrigins, setupApp } = await import('./bootstrap-app.js');
+const { securityHeadersMiddleware } = await import('./common/http/security-headers.js');
 
 describe('bootstrap', () => {
   const previousOrigins = process.env.CORS_ALLOWED_ORIGINS;
@@ -63,6 +64,7 @@ describe('bootstrap', () => {
       'http://127.0.0.1:3000',
       'https://tienda.example',
     ]);
+    expect(resolveAllowedOrigins()).not.toContain('https://otro.example');
   });
 
   it('prepara CORS, el prefijo y Swagger', () => {
@@ -72,6 +74,7 @@ describe('bootstrap', () => {
     setupApp(app);
 
     expect(app.enableShutdownHooks).toHaveBeenCalledTimes(1);
+    expect(app.use).toHaveBeenCalledWith(securityHeadersMiddleware);
     expect(app.useStaticAssets).toHaveBeenCalledWith(expect.stringContaining('public/media'), {
       prefix: '/media',
     });

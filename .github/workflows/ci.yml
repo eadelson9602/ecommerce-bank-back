@@ -25,6 +25,9 @@ jobs:
       - name: Dependencias
         run: npm ci
 
+      - name: Auditoría de producción
+        run: npm audit --omit=dev --audit-level=high
+
       - name: ESLint
         run: npm run lint:ci
 

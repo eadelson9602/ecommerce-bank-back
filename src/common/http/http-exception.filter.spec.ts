@@ -97,6 +97,9 @@ describe('HttpExceptionFilter', () => {
         path: '/api/payments',
       }),
     );
+    const payload = json.mock.calls[0]?.[0] as { stack?: string };
+    expect(payload.stack).toBeUndefined();
+    expect(JSON.stringify(payload)).not.toContain('at ');
   });
 
   it('registra el error interno fuera de producción', () => {

@@ -39,6 +39,7 @@ flowchart LR
   rule_existing_email["Correo ya registrado"]
   rule_reserve_before_charge["Reserva antes del cobro"]
   rule_single_settlement["Cierre único del pago"]
+  rule_request_limit["Límite de peticiones"]
   feature_f1["F1 Fundación"]
   feature_f2["F2 Catálogo"]
   feature_f3["F3 Carrito y sesión"]
@@ -85,6 +86,7 @@ flowchart LR
   rule_existing_email -->|constrains| entity_customer
   rule_reserve_before_charge -->|constrains| entity_stock_reservation
   rule_single_settlement -->|constrains| entity_payment
+  rule_request_limit -->|constrains| entity_customer
   feature_f1 -->|precedes| feature_f2
   feature_f2 -->|precedes| feature_f3
   feature_f3 -->|precedes| feature_f4

@@ -24,6 +24,10 @@ describe('TrackOrderUseCase', () => {
       ok: false,
       error: 'FORBIDDEN',
     });
+    await expect(useCase.read({ reference: 'ref-1', sessionId: 'otra-sesion' })).resolves.toEqual({
+      ok: false,
+      error: 'FORBIDDEN',
+    });
     await expect(useCase.read({ reference: 'ref-1', token: 'token-propio' })).resolves.toEqual({
       ok: true,
       value: { reference: 'ref-1', status: 'APPROVED', amountInCents: 1000 },

@@ -6,9 +6,11 @@ import {
   Query,
   Req,
   UnauthorizedException,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request } from 'express';
+import { RateLimitGuard } from '../../../../common/http/rate-limit.guard.js';
 import {
   CHECKOUT_COOKIE,
   CUSTOMER_COOKIE,
@@ -40,6 +42,7 @@ export class OrdersController {
   }
 
   @Get(':reference')
+  @UseGuards(RateLimitGuard)
   @ApiOperation({ summary: 'Consultar una compra con la sesión o el enlace de seguimiento' })
   async read(
     @Req() request: Request,

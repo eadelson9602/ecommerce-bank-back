@@ -3,6 +3,7 @@ import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { HttpExceptionFilter } from './common/http/http-exception.filter.js';
 import { requestIdMiddleware } from './common/http/request-id.middleware.js';
+import { securityHeadersMiddleware } from './common/http/security-headers.js';
 import { setupSwagger } from './infrastructure/swagger/swagger.js';
 
 const LOCAL_ORIGINS = ['http://localhost:3000', 'http://127.0.0.1:3000'];
@@ -20,6 +21,7 @@ export function setupApp(app: INestApplication): void {
   serveMedia(app);
   app.enableShutdownHooks();
   app.use(requestIdMiddleware);
+  app.use(securityHeadersMiddleware);
   app.enableCors({
     origin: resolveAllowedOrigins(),
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],

@@ -1,0 +1,41 @@
+import { describe, expect, it, afterEach } from '@jest/globals';
+import { HttpException } from '@nestjs/common';
+import type { ExecutionContext } from '@nestjs/common';
+import { RateLimitGuard } from './rate-limit.guard.js';
+import { allowRequest, clientKey, resetRateLimit } from './rate-limit.js';
+
+describe('límite de peticiones', () => {
+  afterEach(() => {
+    resetRateLimit();
+    delete process.env.RATE_LIMIT_MAX;
+  });
+
+  it('separa el cupo por dirección y ruta', () => {
+    const key = clientKey('203.0.113.8', '/api/auth/login');
+    expect(allowRequest(key, 2, 60_000, 1_000)).toBe(true);
+    expect(allowRequest(key, 2, 60_000, 1_100)).toBe(true);
+    expect(allowRequest(key, 2, 60_000, 1_200)).toBe(false);
+    expect(allowRequest(clientKey('203.0.113.8', '/api/auth/register'), 2, 60_000, 1_200)).toBe(
+      true,
+    );
+    expect(allowRequest(key, 2, 60_000, 61_200)).toBe(true);
+  });
+
+  it('responde 429 en login cuando se agota el cupo', () => {
+    process.env.RATE_LIMIT_MAX = '1';
+    const guard = new RateLimitGuard();
+    const context = httpContext('/api/auth/login');
+
+    expect(guard.canActivate(context)).toBe(true);
+    expect(() => guard.canActivate(context)).toThrow(HttpException);
+    expect(() => guard.canActivate(httpContext('/api/orders/ref-1'))).not.toThrow();
+  });
+});
+
+function httpContext(path: string): ExecutionContext {
+  return {
+    switchToHttp: () => ({
+      getRequest: () => ({ ip: '203.0.113.8', path }),
+    }),
+  } as ExecutionContext;
+}

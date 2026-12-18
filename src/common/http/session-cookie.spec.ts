@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it } from '@jest/globals';
-import { CHECKOUT_COOKIE, clearCookie, readCookie, sessionCookie } from './session-cookie.js';
+import {
+  CHECKOUT_COOKIE,
+  CUSTOMER_COOKIE,
+  clearCookie,
+  readCookie,
+  sessionCookie,
+} from './session-cookie.js';
 
 describe('cookies de sesión', () => {
   const previous = process.env.NODE_ENV;
@@ -22,6 +28,9 @@ describe('cookies de sesión', () => {
 
     process.env.NODE_ENV = 'production';
     expect(sessionCookie(CHECKOUT_COOKIE, 'abc')).toContain('Secure');
+    expect(sessionCookie(CUSTOMER_COOKIE, 'abc')).toContain('HttpOnly');
+    expect(sessionCookie(CUSTOMER_COOKIE, 'abc')).toContain('SameSite=Lax');
+    expect(sessionCookie(CUSTOMER_COOKIE, 'abc')).toContain('Secure');
     expect(clearCookie(CHECKOUT_COOKIE)).toContain('Max-Age=0');
   });
 });
