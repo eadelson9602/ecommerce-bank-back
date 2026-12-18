@@ -3,7 +3,17 @@ import type { CheckoutSession } from '../../domain/models/checkout-session.model
 import type { CheckoutSessionRepositoryPort } from '../../domain/ports/checkout-session.repository.port.js';
 import { ChangeCheckoutLineUseCase } from './change-checkout-line.use-case.js';
 
-const session: CheckoutSession = { id: 's1', lines: [], productSubtotalInCents: 0 };
+const session: CheckoutSession = {
+  id: 's1',
+  lines: [],
+  productSubtotalInCents: 0,
+  guestEmail: null,
+  addressLine: null,
+  city: null,
+  region: null,
+  customerId: null,
+  shippingMethod: null,
+};
 
 describe('ChangeCheckoutLineUseCase', () => {
   it('rechaza una cantidad fuera de rango sin tocar el repositorio', async () => {
@@ -40,5 +50,6 @@ function repository(found: CheckoutSession): CheckoutSessionRepositoryPort {
     removeLine: () => Promise.resolve('LINE_NOT_FOUND'),
     saveContact: () => Promise.resolve(found),
     linkCustomer: () => Promise.resolve(found),
+    saveDelivery: () => Promise.resolve(found),
   };
 }

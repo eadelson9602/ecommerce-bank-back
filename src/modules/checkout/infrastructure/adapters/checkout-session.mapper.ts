@@ -1,5 +1,6 @@
 import type { ProductImage } from '../../../catalog/domain/models/product.model.js';
 import type { CheckoutLine, CheckoutSession } from '../../domain/models/checkout-session.model.js';
+import type { ShippingMethod } from '../../domain/quote.js';
 
 export type CheckoutLineRecord = {
   productId: unknown;
@@ -24,6 +25,7 @@ export type CheckoutSessionRecord = {
   city?: string | null;
   region?: string | null;
   customerId?: unknown;
+  shippingMethod?: string | null;
 };
 
 export function toCheckoutSession(row: CheckoutSessionRecord, assetBase: string): CheckoutSession {
@@ -40,6 +42,7 @@ export function toCheckoutSession(row: CheckoutSessionRecord, assetBase: string)
     city: row.city ?? null,
     region: row.region ?? null,
     customerId: typeof row.customerId === 'string' ? row.customerId : null,
+    shippingMethod: shippingMethodOf(row.shippingMethod),
   };
 }
 
@@ -53,7 +56,13 @@ export function emptyCheckoutSession(id: string): CheckoutSession {
     city: null,
     region: null,
     customerId: null,
+    shippingMethod: null,
   };
+}
+
+function shippingMethodOf(value: string | null | undefined): ShippingMethod | null {
+  if (value === 'URBAN' || value === 'NATIONAL' || value === 'EXPRESS') return value;
+  return null;
 }
 
 function toLine(line: CheckoutLineRecord, assetBase: string): CheckoutLine {

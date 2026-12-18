@@ -4,10 +4,21 @@ import { GetPaymentAcceptanceUseCase } from './get-payment-acceptance.use-case.j
 import type { CardGatewayPort } from '../../domain/ports/card-gateway.port.js';
 
 describe('GetPaymentAcceptanceUseCase', () => {
-  it('devuelve el token de aceptación', async () => {
+  it('devuelve el token de aceptación y la url pública', async () => {
+    process.env.CARD_GATEWAY_PUBLIC_KEY = 'pub_test';
+    process.env.CARD_GATEWAY_BASE_URL = 'https://sandbox.example.test';
     const useCase = new GetPaymentAcceptanceUseCase(gateway({ token: 'acc-1' }));
 
-    await expect(useCase.execute()).resolves.toEqual({ ok: true, value: 'acc-1' });
+    await expect(useCase.execute()).resolves.toEqual({
+      ok: true,
+      value: {
+        acceptanceToken: 'acc-1',
+        publicKey: 'pub_test',
+        tokenizeUrl: 'https://sandbox.example.test/v1/tokens/cards',
+      },
+    });
+    delete process.env.CARD_GATEWAY_PUBLIC_KEY;
+    delete process.env.CARD_GATEWAY_BASE_URL;
   });
 
   it('deja salir un fallo que no es de configuración', async () => {

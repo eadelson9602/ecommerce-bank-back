@@ -18,6 +18,7 @@ describe('CheckoutModule', () => {
         removeLine: () => Promise.resolve('LINE_NOT_FOUND'),
         saveContact: () => Promise.resolve('CHECKOUT_NOT_FOUND'),
         linkCustomer: () => Promise.resolve('CHECKOUT_NOT_FOUND'),
+        saveDelivery: () => Promise.resolve('CHECKOUT_NOT_FOUND'),
       })
       .compile();
 
