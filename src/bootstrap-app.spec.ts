@@ -73,6 +73,8 @@ describe('bootstrap', () => {
 
     setupApp(app);
 
+    expect(app.disable).toHaveBeenCalledWith('x-powered-by');
+    expect(app.set).toHaveBeenCalledWith('trust proxy', 2);
     expect(app.enableShutdownHooks).toHaveBeenCalledTimes(1);
     expect(app.use).toHaveBeenCalledWith(securityHeadersMiddleware);
     expect(app.useStaticAssets).toHaveBeenCalledWith(expect.stringContaining('public/media'), {
@@ -124,6 +126,8 @@ describe('bootstrap', () => {
 
 function createApp(): NestExpressApplication {
   return {
+    disable: jest.fn(),
+    set: jest.fn(),
     enableShutdownHooks: jest.fn(),
     use: jest.fn(),
     useStaticAssets: jest.fn(),

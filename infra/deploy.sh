@@ -36,7 +36,12 @@ get_export() {
     --output text
 }
 
-deploy_stack "${PROJECT}-network" network.yaml
+CF_PREFIX_LIST_ID="$(aws ec2 describe-managed-prefix-lists \
+  --filters Name=prefix-list-name,Values=com.amazonaws.global.cloudfront.origin-facing \
+  --query 'PrefixLists[0].PrefixListId' --output text 2>/dev/null || true)"
+if [[ "$CF_PREFIX_LIST_ID" == "None" ]]; then CF_PREFIX_LIST_ID=""; fi
+
+deploy_stack "${PROJECT}-network" network.yaml "CloudFrontPrefixListId=${CF_PREFIX_LIST_ID}"
 deploy_stack "${PROJECT}-rds" rds.yaml
 deploy_stack "${PROJECT}-media" media-cdn.yaml
 deploy_stack "${PROJECT}-spa" spa-cdn.yaml

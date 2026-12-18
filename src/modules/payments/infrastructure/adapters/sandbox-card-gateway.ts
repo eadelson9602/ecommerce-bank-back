@@ -9,6 +9,8 @@ import type { CardGatewayPort } from '../../domain/ports/card-gateway.port.js';
 
 const STATUSES = ['PENDING', 'APPROVED', 'DECLINED', 'VOIDED', 'ERROR'] as const;
 
+const GATEWAY_TIMEOUT_MS = 10_000;
+
 @Injectable()
 export class SandboxCardGateway implements CardGatewayPort {
   isConfigured(): boolean {
@@ -19,7 +21,9 @@ export class SandboxCardGateway implements CardGatewayPort {
     const base = baseUrl();
     const publicKey = process.env.CARD_GATEWAY_PUBLIC_KEY ?? '';
     if (!base || !publicKey) throw new CardGatewayNotConfiguredError();
-    const response = await fetch(`${base}/v1/merchants/${publicKey}`);
+    const response = await fetch(`${base}/v1/merchants/${publicKey}`, {
+      signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS),
+    });
     if (!response.ok) throw new CardGatewayNotConfiguredError();
     const token = acceptanceToken(await response.json());
     if (!token) throw new CardGatewayNotConfiguredError();
@@ -35,6 +39,7 @@ export class SandboxCardGateway implements CardGatewayPort {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(chargeBody(charge, secret)),
+      signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS),
     });
     if (!response.ok) throw new Error('La pasarela no completó el cobro');
     return readTransaction(await response.json(), charge.reference);
@@ -46,6 +51,7 @@ export class SandboxCardGateway implements CardGatewayPort {
     if (!base || !key) throw new CardGatewayNotConfiguredError();
     const response = await fetch(`${base}/v1/transactions/${id}`, {
       headers: { Authorization: `Bearer ${key}` },
+      signal: AbortSignal.timeout(GATEWAY_TIMEOUT_MS),
     });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error('La pasarela no completó el cobro');

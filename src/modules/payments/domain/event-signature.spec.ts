@@ -34,5 +34,23 @@ describe('readCardEvent', () => {
         'secret',
       ),
     ).toEqual({ event: 'transaction.updated', reference: 'ref-1', status: 'APPROVED' });
+
+    const staleSeconds = '1700000000';
+    const staleSig = cardEventChecksum(['ref-1', 'APPROVED'], staleSeconds, 'secret');
+    expect(
+      readCardEvent(
+        {
+          event: 'transaction.updated',
+          timestamp: Number(staleSeconds),
+          data: { transaction: { reference: 'ref-1', status: 'APPROVED' } },
+          signature: {
+            properties: ['transaction.reference', 'transaction.status'],
+            checksum: staleSig,
+          },
+        },
+        'secret',
+        { nowMs: 1_700_200_000_000, maxSkewMs: 60_000 },
+      ),
+    ).toBe('INVALID');
   });
 });

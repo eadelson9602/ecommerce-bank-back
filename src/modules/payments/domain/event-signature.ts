@@ -2,6 +2,8 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import type { GatewayTransaction } from './models/gateway-transaction.model.js';
 
 const STATUSES = ['PENDING', 'APPROVED', 'DECLINED', 'VOIDED', 'ERROR'] as const;
+const DEFAULT_MAX_SKEW_MS = 24 * 60 * 60 * 1000;
+const EPOCH_FLOOR_SECONDS = 1_000_000_000;
 
 export type CardEvent = {
   event: string;
@@ -19,7 +21,11 @@ export function cardEventChecksum(
     .digest('hex');
 }
 
-export function readCardEvent(body: unknown, secret: string): CardEvent | 'INVALID' {
+export function readCardEvent(
+  body: unknown,
+  secret: string,
+  options?: { nowMs?: number; maxSkewMs?: number },
+): CardEvent | 'INVALID' {
   const root = record(body);
   const signature = record(root.signature);
   const properties = strings(signature.properties);
@@ -28,11 +34,27 @@ export function readCardEvent(body: unknown, secret: string): CardEvent | 'INVAL
   const values = properties.map((path) => readPath(root.data, path));
   const expected = cardEventChecksum(values, timestamp, secret);
   if (!secret || !sameHex(expected, checksum)) return 'INVALID';
+  if (
+    !freshTimestamp(
+      timestamp,
+      options?.nowMs ?? Date.now(),
+      options?.maxSkewMs ?? DEFAULT_MAX_SKEW_MS,
+    )
+  ) {
+    return 'INVALID';
+  }
   const transaction = record(record(root.data).transaction);
   const reference = text(transaction.reference);
   const status = paymentStatus(transaction.status);
   if (!reference || !status) return 'INVALID';
   return { event: text(root.event), reference, status };
+}
+
+function freshTimestamp(raw: string, nowMs: number, maxSkewMs: number): boolean {
+  const numeric = Number(raw);
+  if (!Number.isFinite(numeric) || numeric < EPOCH_FLOOR_SECONDS) return true;
+  const eventMs = numeric < 1_000_000_000_000 ? numeric * 1000 : numeric;
+  return Math.abs(nowMs - eventMs) <= maxSkewMs;
 }
 
 function sameHex(left: string, right: string): boolean {

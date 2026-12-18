@@ -2,7 +2,13 @@ import { describe, expect, it, afterEach } from '@jest/globals';
 import { HttpException } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
 import { RateLimitGuard } from './rate-limit.guard.js';
-import { allowRequest, clientKey, resetRateLimit } from './rate-limit.js';
+import {
+  allowRequest,
+  clientKey,
+  resetRateLimit,
+  sweepExpired,
+  trackedKeyCount,
+} from './rate-limit.js';
 
 describe('límite de peticiones', () => {
   afterEach(() => {
@@ -31,6 +37,17 @@ describe('límite de peticiones', () => {
     expect(guard.canActivate(context)).toBe(true);
     expect(() => guard.canActivate(context)).toThrow(HttpException);
     expect(() => guard.canActivate(httpContext('/api/orders/ref-1'))).not.toThrow();
+  });
+
+  it('poda claves expiradas para acotar la memoria del proceso', () => {
+    for (let i = 0; i < 260; i += 1) {
+      allowRequest(`198.51.100.${i}:/api/orders/ref`, 5, 60_000, 1_000);
+    }
+    expect(trackedKeyCount()).toBe(260);
+    allowRequest('203.0.113.9:/api/orders/ref', 5, 60_000, 70_000);
+    expect(trackedKeyCount()).toBe(1);
+    sweepExpired(60_000, 75_000);
+    expect(trackedKeyCount()).toBe(1);
   });
 });
 

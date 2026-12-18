@@ -19,6 +19,7 @@ describe('PaymentReconciler', () => {
     expect(charges.settled).toEqual([
       { reference: 'https://evil.example/hook', status: 'APPROVED' },
     ]);
+    expect(charges.expiredChecks).toBe(1);
     expect(gateway.ids).toEqual(['gw-1']);
     const previous = process.env.NODE_ENV;
     process.env.NODE_ENV = 'development';
@@ -34,16 +35,22 @@ function payment(gatewayTransactionId: string | null, reference = 'ref-1'): Chec
 
 function chargesFor(rows: CheckoutPayment[]): ChargeRepositoryPort & {
   settled: { reference: string; status: string }[];
+  expiredChecks: number;
 } {
   const settled: { reference: string; status: string }[] = [];
-  return {
+  const state = {
     settled,
+    expiredChecks: 0,
     findByIdempotencyKey: () => Promise.resolve(null),
     findByReference: () => Promise.resolve(null),
-    reserve: () => Promise.resolve('CHECKOUT_NOT_FOUND'),
+    reserve: () => Promise.resolve('CHECKOUT_NOT_FOUND' as const),
     attach: () => Promise.resolve(),
     release: () => Promise.resolve(),
-    settle: (reference, status) => {
+    releaseExpired: () => {
+      state.expiredChecks += 1;
+      return Promise.resolve(0);
+    },
+    settle: (reference: string, status: CheckoutPayment['status']) => {
       settled.push({ reference, status });
       return Promise.resolve({ ...rows[0], reference, status });
     },
@@ -51,6 +58,7 @@ function chargesFor(rows: CheckoutPayment[]): ChargeRepositoryPort & {
     listForCustomer: () => Promise.resolve([]),
     findTracked: () => Promise.resolve(null),
   };
+  return state;
 }
 
 function gatewayFor(): CardGatewayPort & { ids: string[] } {

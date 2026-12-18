@@ -31,6 +31,7 @@ export class PaymentReconciler implements OnModuleInit, OnModuleDestroy {
   }
 
   async tick(): Promise<void> {
+    await this.charges.releaseExpired?.(new Date());
     if (!this.gateway.isConfigured()) return;
     const pending = await this.charges.listPending();
     for (const payment of pending) await this.refresh(payment);

@@ -43,6 +43,29 @@ Resources:
         SigningBehavior: always
         SigningProtocol: sigv4
 
+  MediaSecurityHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${ProjectName}-media-security-headers'
+        Comment: HSTS, nosniff y CORP para recursos estáticos del catálogo
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 63072000
+            IncludeSubdomains: true
+            Preload: true
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: no-referrer
+            Override: true
+        CustomHeadersConfig:
+          Items:
+            - Header: Cross-Origin-Resource-Policy
+              Value: cross-origin
+              Override: true
+
   MediaDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -67,6 +90,7 @@ Resources:
           Compress: true
           CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
           OriginRequestPolicyId: 88a5eaf4-2fd4-4709-b370-b4c650ea3fcf
+          ResponseHeadersPolicyId: !Ref MediaSecurityHeaders
 
   MediaBucketPolicy:
     Type: AWS::S3::BucketPolicy
