@@ -55,5 +55,6 @@ aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --force
 
 - La imagen se construye para `linux/amd64` (Fargate). En Apple Silicon `deploy.sh` ya lo fuerza.
 - `DATABASE_URL` usa `sslmode=no-verify`: RDS presenta una CA propia de AWS que la imagen no trae.
+- Las fotos del catálogo se llaman con el SHA-256 de su contenido. `sync-media.sh` las sube con `Cache-Control: public, max-age=31536000, immutable` y reescribe ese metadato, con su `Content-Type`, en las que ya estaban en el bucket.
 - RDS vive en subnets privadas. Para sembrar datos usa `seed-ecs.sh` (tarea Fargate puntual), no abras el puerto 5432.
 - Rol OIDC de GitHub Actions: `ecommerce-bank-github-actions` (ECR, ECS, S3, CloudFront). GitHub firma el `sub` con IDs inmutables (`repo:eadelson9602@209254873/ecommerce-bank@1501487163:*` y `repo:eadelson9602@209254873/ecommerce-bank-back@1501298044:*`). Si se recrea un repo, su ID cambia y hay que actualizar la confianza del rol (`gh api repos/<owner>/<repo>/actions/oidc/customization/sub`).
