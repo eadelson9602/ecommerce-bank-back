@@ -130,7 +130,7 @@ Resources:
   AlbSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: ALB HTTP desde CloudFront
+      GroupDescription: ALB HTTP/HTTPS
       VpcId: !Ref Vpc
       SecurityGroupIngress:
         - !If
