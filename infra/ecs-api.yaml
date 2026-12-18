@@ -1,0 +1,244 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: ECS Fargate + ALB + CloudFront HTTPS para ecommerce-bank API
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: ecommerce-bank
+  ImageUri:
+    Type: String
+    Description: URI de la imagen (ECR o GHCR)
+  DesiredCount:
+    Type: Number
+    Default: 1
+  ApiSecretArn:
+    Type: String
+    Description: Secret JSON con DATABASE_URL, CARD_GATEWAY_*, CORS, ASSET_BASE_URL
+  ContainerPort:
+    Type: Number
+    Default: 3001
+
+Resources:
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/ecs/${ProjectName}-api'
+      RetentionInDays: 14
+
+  Cluster:
+    Type: AWS::ECS::Cluster
+    Properties:
+      ClusterName: !Sub '${ProjectName}-cluster'
+      ClusterSettings:
+        - Name: containerInsights
+          Value: disabled
+
+  TaskExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${ProjectName}-ecs-exec'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+      Policies:
+        - PolicyName: ReadApiSecret
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - secretsmanager:GetSecretValue
+                Resource: !Ref ApiSecretArn
+
+  TaskRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub '${ProjectName}-ecs-task'
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: ecs-tasks.amazonaws.com
+            Action: sts:AssumeRole
+
+  TaskDefinition:
+    Type: AWS::ECS::TaskDefinition
+    Properties:
+      Family: !Sub '${ProjectName}-api'
+      Cpu: '512'
+      Memory: '1024'
+      NetworkMode: awsvpc
+      RequiresCompatibilities: [FARGATE]
+      ExecutionRoleArn: !GetAtt TaskExecutionRole.Arn
+      TaskRoleArn: !GetAtt TaskRole.Arn
+      ContainerDefinitions:
+        - Name: api
+          Image: !Ref ImageUri
+          Essential: true
+          PortMappings:
+            - ContainerPort: !Ref ContainerPort
+              Protocol: tcp
+          Environment:
+            - Name: PORT
+              Value: !Ref ContainerPort
+            - Name: NODE_ENV
+              Value: production
+          Secrets:
+            - Name: DATABASE_URL
+              ValueFrom: !Sub '${ApiSecretArn}:DATABASE_URL::'
+            - Name: CORS_ALLOWED_ORIGINS
+              ValueFrom: !Sub '${ApiSecretArn}:CORS_ALLOWED_ORIGINS::'
+            - Name: ASSET_BASE_URL
+              ValueFrom: !Sub '${ApiSecretArn}:ASSET_BASE_URL::'
+            - Name: CARD_GATEWAY_BASE_URL
+              ValueFrom: !Sub '${ApiSecretArn}:CARD_GATEWAY_BASE_URL::'
+            - Name: CARD_GATEWAY_PUBLIC_KEY
+              ValueFrom: !Sub '${ApiSecretArn}:CARD_GATEWAY_PUBLIC_KEY::'
+            - Name: CARD_GATEWAY_PRIVATE_KEY
+              ValueFrom: !Sub '${ApiSecretArn}:CARD_GATEWAY_PRIVATE_KEY::'
+            - Name: CARD_GATEWAY_INTEGRITY_SECRET
+              ValueFrom: !Sub '${ApiSecretArn}:CARD_GATEWAY_INTEGRITY_SECRET::'
+            - Name: CARD_GATEWAY_EVENTS_SECRET
+              ValueFrom: !Sub '${ApiSecretArn}:CARD_GATEWAY_EVENTS_SECRET::'
+          LogConfiguration:
+            LogDriver: awslogs
+            Options:
+              awslogs-group: !Ref LogGroup
+              awslogs-region: !Ref AWS::Region
+              awslogs-stream-prefix: api
+          HealthCheck:
+            Command:
+              - CMD-SHELL
+              - 'node -e "fetch(\"http://127.0.0.1:3001/health/live\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"'
+            Interval: 30
+            Timeout: 5
+            Retries: 3
+            StartPeriod: 60
+
+  Alb:
+    Type: AWS::ElasticLoadBalancingV2::LoadBalancer
+    Properties:
+      Name: !Sub '${ProjectName}-alb'
+      Scheme: internet-facing
+      Type: application
+      Subnets:
+        - Fn::ImportValue: !Sub '${ProjectName}-PublicSubnetAId'
+        - Fn::ImportValue: !Sub '${ProjectName}-PublicSubnetBId'
+      SecurityGroups:
+        - Fn::ImportValue: !Sub '${ProjectName}-AlbSecurityGroupId'
+
+  TargetGroup:
+    Type: AWS::ElasticLoadBalancingV2::TargetGroup
+    Properties:
+      Name: !Sub '${ProjectName}-api-tg'
+      Port: !Ref ContainerPort
+      Protocol: HTTP
+      TargetType: ip
+      VpcId:
+        Fn::ImportValue: !Sub '${ProjectName}-VpcId'
+      HealthCheckPath: /health/live
+      HealthCheckIntervalSeconds: 30
+      HealthyThresholdCount: 2
+      UnhealthyThresholdCount: 3
+      Matcher:
+        HttpCode: 200
+
+  HttpListener:
+    Type: AWS::ElasticLoadBalancingV2::Listener
+    Properties:
+      LoadBalancerArn: !Ref Alb
+      Port: 80
+      Protocol: HTTP
+      DefaultActions:
+        - Type: forward
+          TargetGroupArn: !Ref TargetGroup
+
+  Service:
+    Type: AWS::ECS::Service
+    DependsOn: HttpListener
+    Properties:
+      ServiceName: !Sub '${ProjectName}-api'
+      Cluster: !Ref Cluster
+      DesiredCount: !Ref DesiredCount
+      LaunchType: FARGATE
+      TaskDefinition: !Ref TaskDefinition
+      NetworkConfiguration:
+        AwsvpcConfiguration:
+          AssignPublicIp: ENABLED
+          Subnets:
+            - Fn::ImportValue: !Sub '${ProjectName}-PublicSubnetAId'
+            - Fn::ImportValue: !Sub '${ProjectName}-PublicSubnetBId'
+          SecurityGroups:
+            - Fn::ImportValue: !Sub '${ProjectName}-EcsSecurityGroupId'
+      LoadBalancers:
+        - ContainerName: api
+          ContainerPort: !Ref ContainerPort
+          TargetGroupArn: !Ref TargetGroup
+      HealthCheckGracePeriodSeconds: 90
+      DeploymentConfiguration:
+        MaximumPercent: 200
+        MinimumHealthyPercent: 50
+
+  ApiDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub '${ProjectName} api HTTPS'
+        HttpVersion: http2and3
+        PriceClass: PriceClass_100
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: AlbOrigin
+            DomainName: !GetAtt Alb.DNSName
+            CustomOriginConfig:
+              HTTPPort: 80
+              OriginProtocolPolicy: http-only
+              OriginSSLProtocols: [TLSv1.2]
+        DefaultCacheBehavior:
+          TargetOriginId: AlbOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+            - OPTIONS
+            - PUT
+            - POST
+            - PATCH
+            - DELETE
+          CachedMethods: [GET, HEAD, OPTIONS]
+          Compress: true
+          # CachingDisabled
+          CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+          # AllViewerExceptHostHeader
+          OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+
+Outputs:
+  ClusterName:
+    Value: !Ref Cluster
+    Export:
+      Name: !Sub '${ProjectName}-ClusterName'
+  ServiceName:
+    Value: !GetAtt Service.Name
+    Export:
+      Name: !Sub '${ProjectName}-ServiceName'
+  AlbDnsName:
+    Value: !GetAtt Alb.DNSName
+    Export:
+      Name: !Sub '${ProjectName}-AlbDnsName'
+  ApiBaseUrl:
+    Value: !Sub 'https://${ApiDistribution.DomainName}'
+    Export:
+      Name: !Sub '${ProjectName}-ApiBaseUrl'
+  ApiDistributionId:
+    Value: !Ref ApiDistribution
+    Export:
+      Name: !Sub '${ProjectName}-ApiDistributionId'

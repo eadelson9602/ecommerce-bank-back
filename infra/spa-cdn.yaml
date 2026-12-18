@@ -1,0 +1,205 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: S3 + CloudFront para la SPA Vue + Vite ecommerce-bank (con /api/* al ALB en el mismo origen)
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: ecommerce-bank
+  PriceClass:
+    Type: String
+    Default: PriceClass_100
+    AllowedValues: [PriceClass_100, PriceClass_200, PriceClass_All]
+  ApiOriginDomain:
+    Type: String
+    Default: ''
+    Description: DNS del ALB. Si se informa, /api/* se sirve desde este mismo CloudFront (mismo origen para cookies).
+  GatewayOrigin:
+    Type: String
+    Default: ''
+    Description: Origen (https://host) al que el navegador envía la tarjeta. Entra en connect-src de la CSP; se pasa al desplegar.
+
+Conditions:
+  HasApiOrigin: !Not [!Equals [!Ref ApiOriginDomain, '']]
+  HasGatewayOrigin: !Not [!Equals [!Ref GatewayOrigin, '']]
+
+Resources:
+  SpaBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Sub '${ProjectName}-spa-${AWS::AccountId}'
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  SpaOac:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${ProjectName}-spa-oac'
+        Description: Lectura S3 SPA solo desde CloudFront
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Fallback de SPA sin custom error responses (esas afectarían también a las respuestas del API).
+  SpaRewriteFunction:
+    Type: AWS::CloudFront::Function
+    Properties:
+      Name: !Sub '${ProjectName}-spa-rewrite'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: Reescribe rutas sin extensión a /index.html (SPA)
+        Runtime: cloudfront-js-2.0
+      FunctionCode: |
+        function handler(event) {
+          var request = event.request;
+          if (request.uri.indexOf('.') === -1) {
+            request.uri = '/index.html';
+          }
+          return request;
+        }
+
+  # Cabeceras de seguridad de la SPA. La CSP deja pasar solo el propio origen, el CDN de fotos,
+  # las fuentes y el origen de la pasarela para tokenizar la tarjeta.
+  SpaSecurityHeaders:
+    Type: AWS::CloudFront::ResponseHeadersPolicy
+    Properties:
+      ResponseHeadersPolicyConfig:
+        Name: !Sub '${ProjectName}-spa-security-headers'
+        Comment: HSTS, CSP y cabeceras de endurecimiento para la SPA
+        SecurityHeadersConfig:
+          StrictTransportSecurity:
+            AccessControlMaxAgeSec: 63072000
+            IncludeSubdomains: true
+            Preload: true
+            Override: true
+          ContentTypeOptions:
+            Override: true
+          FrameOptions:
+            FrameOption: DENY
+            Override: true
+          ReferrerPolicy:
+            ReferrerPolicy: no-referrer
+            Override: true
+          ContentSecurityPolicy:
+            Override: true
+            ContentSecurityPolicy: !Join
+              - '; '
+              - - "default-src 'self'"
+                - "base-uri 'self'"
+                - "object-src 'none'"
+                - "frame-ancestors 'none'"
+                - "script-src 'self'"
+                - "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com"
+                - "font-src 'self' https://fonts.gstatic.com"
+                - !Join
+                  - ' '
+                  - - "img-src 'self' data:"
+                    - Fn::ImportValue: !Sub '${ProjectName}-MediaBaseUrl'
+                - !If
+                  - HasGatewayOrigin
+                  - !Sub "connect-src 'self' ${GatewayOrigin}"
+                  - "connect-src 'self'"
+        CustomHeadersConfig:
+          Items:
+            - Header: Permissions-Policy
+              Value: camera=(), microphone=(), geolocation=(), payment=()
+              Override: true
+            - Header: Cross-Origin-Opener-Policy
+              Value: same-origin
+              Override: true
+
+  SpaDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub '${ProjectName} spa'
+        HttpVersion: http2and3
+        PriceClass: !Ref PriceClass
+        DefaultRootObject: index.html
+        ViewerCertificate:
+          CloudFrontDefaultCertificate: true
+        Origins:
+          - !If
+            - HasApiOrigin
+            - Id: AlbApiOrigin
+              DomainName: !Ref ApiOriginDomain
+              CustomOriginConfig:
+                HTTPPort: 80
+                OriginProtocolPolicy: http-only
+                OriginSSLProtocols: [TLSv1.2]
+            - !Ref AWS::NoValue
+          - Id: S3SpaOrigin
+            DomainName: !GetAtt SpaBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SpaOac.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: S3SpaOrigin
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD, OPTIONS]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          # CachingOptimized
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          ResponseHeadersPolicyId: !Ref SpaSecurityHeaders
+          FunctionAssociations:
+            - EventType: viewer-request
+              FunctionARN: !GetAtt SpaRewriteFunction.FunctionMetadata.FunctionARN
+        CacheBehaviors: !If
+          - HasApiOrigin
+          - - PathPattern: /api/*
+              TargetOriginId: AlbApiOrigin
+              ViewerProtocolPolicy: redirect-to-https
+              AllowedMethods: [GET, HEAD, OPTIONS, PUT, POST, PATCH, DELETE]
+              CachedMethods: [GET, HEAD, OPTIONS]
+              Compress: true
+              # CachingDisabled
+              CachePolicyId: 4135ea2d-6df8-44a3-9df3-4b5a84be39ad
+              # AllViewerExceptHostHeader
+              OriginRequestPolicyId: b689b0a8-53d0-40ab-baf2-68738e2966ac
+          - !Ref AWS::NoValue
+
+  SpaBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SpaBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: AllowCloudFrontOACRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${SpaBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${SpaDistribution}'
+
+Outputs:
+  SpaBucketName:
+    Value: !Ref SpaBucket
+    Export:
+      Name: !Sub '${ProjectName}-SpaBucketName'
+  SpaBaseUrl:
+    Value: !Sub 'https://${SpaDistribution.DomainName}'
+    Export:
+      Name: !Sub '${ProjectName}-SpaBaseUrl'
+  SpaDistributionId:
+    Value: !Ref SpaDistribution
+    Export:
+      Name: !Sub '${ProjectName}-SpaDistributionId'
+  SpaDistributionDomain:
+    Value: !GetAtt SpaDistribution.DomainName
+    Export:
+      Name: !Sub '${ProjectName}-SpaDistributionDomain'
