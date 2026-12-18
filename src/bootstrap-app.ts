@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { INestApplication, Logger, ValidationPipe } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { createCsrfOriginMiddleware } from './common/http/csrf-origin.middleware.js';
 import { HttpExceptionFilter } from './common/http/http-exception.filter.js';
 import { requestIdMiddleware } from './common/http/request-id.middleware.js';
 import { securityHeadersMiddleware } from './common/http/security-headers.js';
@@ -18,10 +19,17 @@ export function resolveAllowedOrigins(): string[] {
 }
 
 export function setupApp(app: INestApplication): void {
+  const expressApp = app as NestExpressApplication & {
+    disable?: (setting: string) => void;
+    set?: (setting: string, val: unknown) => void;
+  };
+  expressApp.disable?.('x-powered-by');
+  expressApp.set?.('trust proxy', 2);
   serveMedia(app);
   app.enableShutdownHooks();
   app.use(requestIdMiddleware);
   app.use(securityHeadersMiddleware);
+  app.use(createCsrfOriginMiddleware(resolveAllowedOrigins));
   app.enableCors({
     origin: resolveAllowedOrigins(),
     methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],

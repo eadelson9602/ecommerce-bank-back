@@ -37,6 +37,7 @@ interface CreatedRow {
 interface ReservationRow extends CreatedRow {
   sessionId: string;
   status: string;
+  expiresAt?: Date | string;
 }
 
 interface ReservationLineRow {
@@ -202,6 +203,19 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
     await this.client.transaction((tx) => this.free(tx, payment));
   }
 
+  async releaseExpired(now = new Date()): Promise<number> {
+    if (!process.env.DATABASE_URL) return 0;
+    const query = this.client.orm.public.StockReservation.where({ status: 'HELD' });
+    const held = query.all ? await query.all() : [];
+    let released = 0;
+    for (const row of held) {
+      if (!row.expiresAt || new Date(row.expiresAt).getTime() > now.getTime()) continue;
+      await this.client.transaction((tx) => this.freeExpired(tx, row));
+      released += 1;
+    }
+    return released;
+  }
+
   private async hold(tx: ChargeDatabase, input: ReserveCharge): Promise<CheckoutPayment> {
     const lines = [...input.lines].sort((left, right) =>
       left.productId.localeCompare(right.productId),
@@ -329,6 +343,24 @@ export class PrismaChargeRepository implements ChargeRepositoryPort {
       status: 'RELEASED',
     });
     await tx.orm.public.Payment.where({ id: String(payment.id) }).update({ status: 'ERROR' });
+  }
+
+  private async freeExpired(tx: ChargeDatabase, reservation: ReservationRow): Promise<void> {
+    const lines = await tx.orm.public.StockReservationLine.where({
+      reservationId: String(reservation.id),
+    }).all();
+    const ordered = [...lines].sort((left, right) => left.productId.localeCompare(right.productId));
+    for (const line of ordered) await this.unlock(tx, line);
+    await tx.orm.public.StockReservation.where({ id: String(reservation.id) }).update({
+      status: 'RELEASED',
+    });
+    const pending = await tx.orm.public.Payment.where({
+      sessionId: reservation.sessionId,
+      status: 'PENDING',
+    }).first();
+    if (pending) {
+      await tx.orm.public.Payment.where({ id: String(pending.id) }).update({ status: 'ERROR' });
+    }
   }
 
   private async unlock(tx: ChargeDatabase, line: ReservationLineRow): Promise<void> {

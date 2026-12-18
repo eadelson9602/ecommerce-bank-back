@@ -110,6 +110,28 @@ describe('PrismaChargeRepository', () => {
   });
 });
 
+describe('PrismaChargeRepository.releaseExpired', () => {
+  const previous = process.env.DATABASE_URL;
+  afterEach(() => {
+    process.env.DATABASE_URL = previous;
+  });
+
+  it('libera reservas vencidas y marca en ERROR los cobros pendientes abandonados', async () => {
+    process.env.DATABASE_URL =
+      previous ?? 'postgresql://ecommerce:ecommerce@localhost:5432/ecommerce';
+    const database = memoryDatabase();
+    database.inventory[1] = { productId: 'a', onHand: 2, reserved: 0 };
+    const repository = new PrismaChargeRepository(database);
+
+    await repository.reserve(charge(['a']));
+    expect(await repository.releaseExpired(new Date())).toBe(0);
+    expect(await repository.releaseExpired(new Date(Date.now() + 20 * 60 * 1000))).toBe(1);
+    expect(database.inventory[1]).toMatchObject({ onHand: 2, reserved: 0 });
+    expect(database.reservations[0]?.status).toBe('RELEASED');
+    expect(database.payments[0]?.status).toBe('ERROR');
+  });
+});
+
 function charge(productIds: string[]): ReserveCharge {
   return {
     sessionId: 'session-1',
@@ -260,7 +282,7 @@ function inventoryTable(
 }
 
 function reservationTable(
-  reservations: { id: string; sessionId: string; status: string }[],
+  reservations: { id: string; sessionId: string; status: string; expiresAt?: Date }[],
   sequence: { value: number },
 ): ChargeDatabase['orm']['public']['StockReservation'] {
   return {
@@ -269,6 +291,7 @@ function reservationTable(
         id: `r-${(sequence.value += 1)}`,
         sessionId: data.sessionId,
         status: data.status,
+        expiresAt: data.expiresAt,
       };
       reservations.push(row);
       return Promise.resolve(row);

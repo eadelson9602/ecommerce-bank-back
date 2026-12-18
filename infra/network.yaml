@@ -5,6 +5,13 @@ Parameters:
   ProjectName:
     Type: String
     Default: ecommerce-bank
+  CloudFrontPrefixListId:
+    Type: String
+    Default: ''
+    Description: Prefix List administrado de CloudFront para restringir el acceso directo al ALB.
+
+Conditions:
+  HasCloudFrontPrefixList: !Not [!Equals [!Ref CloudFrontPrefixListId, '']]
 
 Resources:
   Vpc:
@@ -123,17 +130,19 @@ Resources:
   AlbSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
-      GroupDescription: ALB HTTP/HTTPS
+      GroupDescription: ALB HTTP desde CloudFront
       VpcId: !Ref Vpc
       SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 80
-          ToPort: 80
-          CidrIp: 0.0.0.0/0
-        - IpProtocol: tcp
-          FromPort: 443
-          ToPort: 443
-          CidrIp: 0.0.0.0/0
+        - !If
+          - HasCloudFrontPrefixList
+          - IpProtocol: tcp
+            FromPort: 80
+            ToPort: 80
+            SourcePrefixListId: !Ref CloudFrontPrefixListId
+          - IpProtocol: tcp
+            FromPort: 80
+            ToPort: 80
+            CidrIp: 0.0.0.0/0
       Tags:
         - Key: Name
           Value: !Sub '${ProjectName}-alb-sg'

@@ -30,7 +30,7 @@ Contextos cableados:
 | `checkout`   | `CheckoutSessionRepositoryPort` | Prisma                                     |
 | `identity`   | `CustomerRepositoryPort`        | Prisma. La compra no abre sesión de cuenta |
 | `payments`   | `CardGatewayPort`               | cliente HTTP de la pasarela, por entorno   |
-| `deliveries` | `DeliveryRepositoryPort`        | memoria; el cierre aprobado crea la fila   |
+| `deliveries` | `DeliveryRepositoryPort`        | Prisma; el cierre aprobado crea la fila    |
 
 Los casos de uso de pago y de stock devuelven un `Result` (`ok` o `error`). El controlador traduce ese resultado a una respuesta HTTP. No construye el error a mano.
 
@@ -184,7 +184,7 @@ Las llaves de la pasarela solo viven en el entorno (variables `CARD_GATEWAY_*`).
 - `.agents/`, `.claude/` y `.devin/` quedan fuera de git, igual que las skills locales dentro de `.cursor/`. La regla del grafo sí se versiona en `.cursor/rules/`.
 - GitHub Actions:
   - CI (`.github/workflows/ci.yml`): `npm audit`, ESLint, `test:cov`, e2e, `contract:emit`, build y verificación de la imagen Docker (sin push).
-  - CD (`.github/workflows/cd.yml`): publica la imagen en `ghcr.io/<org>/<repo>` con tags `latest` y SHA.
+  - CD (`.github/workflows/cd.yml`): asume rol por OIDC, publica la imagen en ECR y GHCR con tags `latest` y SHA y actualiza el servicio en ECS Fargate.
   - SonarCloud (`.github/workflows/sonarcloud.yml`): solo si existen `SONAR_TOKEN` y `SONAR_ORGANIZATION`. Quality gate ≥ 80 % con `sonar.qualitygate.wait=true`.
   - Dependabot (`.github/dependabot.yml`): npm, Actions y Docker.
   - Node del CI/CD: `.nvmrc` (`22.23.4`).

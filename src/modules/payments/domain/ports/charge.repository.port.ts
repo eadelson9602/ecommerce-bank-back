@@ -34,6 +34,7 @@ export interface ChargeRepositoryPort {
   reserve(input: ReserveCharge): Promise<CheckoutPayment | 'OUT_OF_STOCK' | 'CHECKOUT_NOT_FOUND'>;
   attach(reference: string, gatewayTransactionId: string): Promise<void>;
   release(reference: string): Promise<void>;
+  releaseExpired?(now?: Date): Promise<number>;
   settle(
     reference: string,
     status: GatewayTransaction['status'],
